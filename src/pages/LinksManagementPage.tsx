@@ -15,7 +15,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Copy, Plus, Search, ChevronDown, Edit, QrCode, Trash2, BarChart2, Loader2 } from 'lucide-react';
+import { Copy, Plus, Search, ChevronDown, Edit, QrCode, Trash2, BarChart2, Loader2, Link as LinkIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CreateEditLinkDialog } from '@/components/CreateEditLinkDialog';
 import type { Shortlink, ApiResponse } from '@/types/api';
@@ -155,11 +155,9 @@ export function LinksManagementPage() {
       ) : links.length === 0 ? (
         // 空状态
         <Card className="flex flex-col items-center justify-center p-8 rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-          <img
-            src="https://via.placeholder.com/150x150/f0f0f0/cccccc?text=No+Links" // 占位图，实际项目中应替换为 SVG 资源
-            alt="暂无链接"
-            className="mb-4 opacity-75"
-          />
+          <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800">
+             <LinkIcon className="h-12 w-12 text-muted-foreground opacity-50" />
+          </div>
           <CardTitle className="mb-2 text-xl">还没有短链接？</CardTitle>
           <CardDescription className="mb-4 text-center">
             点击下方按钮，创建您的第一个短链接，让分享更高效。
@@ -178,8 +176,11 @@ export function LinksManagementPage() {
                 <img
                   src={link.share?.image || `https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`}
                   alt="Favicon"
-                  className="h-8 w-8 rounded-full bg-zinc-100"
-                  onError={(e) => (e.currentTarget.src = 'https://via.placeholder.com/32')} // 失败回退
+                  className="h-8 w-8 rounded-full bg-zinc-100 object-cover"
+                  onError={(e) => {
+                    e.currentTarget.src = '/assets/favicon.svg'; // 使用本地图标作为回退
+                    e.currentTarget.className = 'h-8 w-8 rounded-full bg-zinc-100 p-1'; // 调整样式以适应默认图标
+                  }}
                 />
                 {/* 短链接信息 */}
                 <div className="flex-1 overflow-hidden">
