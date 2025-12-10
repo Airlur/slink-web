@@ -31,7 +31,7 @@ const GuestRoute = () => {
 
 // Dashboard Layout component (moved here to centralize layout definition)
 const DashboardLayout = () => (
-  <div className="flex min-h-screen w-full flex-col bg-muted/40 lg:grid lg:grid-cols-[240px_1fr]">
+  <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[240px_1fr]">
     <Sidebar />
     <div className="flex flex-col">
       <Header />

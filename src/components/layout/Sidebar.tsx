@@ -24,7 +24,7 @@ export function Sidebar() {
   const { user, logout } = useAuthStore();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 w-60 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 lg:flex">
+    <aside className="hidden w-60 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 lg:flex">
       <div className="flex h-14 items-center border-b border-zinc-200 px-4 dark:border-zinc-800">
         {/* 顶部: Logo + 项目名称 */}
         <Link to="/dashboard" className="flex items-center space-x-2 text-lg font-bold">
