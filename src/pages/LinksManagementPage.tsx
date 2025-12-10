@@ -29,7 +29,7 @@ export function LinksManagementPage() {
   // 数据状态
   const [links, setLinks] = useState<Shortlink[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0 });
+  const [pagination, setPagination] = useState({ page: 1, limit: 5, total: 0 }); // 每页显示5条
   const [searchQuery, setSearchQuery] = useState('');
 
   // 获取短链接列表
@@ -249,7 +249,7 @@ export function LinksManagementPage() {
 
       {/* 简单分页控制 (如果 total > limit) */}
       {pagination.total > pagination.limit && (
-        <div className="flex justify-center space-x-2">
+        <div className="flex justify-center space-x-2 mt-6">
           <Button 
             variant="outline" 
             disabled={pagination.page <= 1} 
@@ -266,7 +266,6 @@ export function LinksManagementPage() {
           </Button>
         </div>
       )}
-
       <CreateEditLinkDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
