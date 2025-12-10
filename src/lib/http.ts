@@ -27,9 +27,27 @@ http.interceptors.request.use(
   }
 );
 
+// 简单的下划线转驼峰工具函数
+function toCamelCase(obj: any): any {
+  if (Array.isArray(obj)) {
+    return obj.map(v => toCamelCase(v));
+  } else if (obj !== null && typeof obj === 'object') {
+    return Object.keys(obj).reduce((result, key) => {
+      const camelKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase());
+      result[camelKey] = toCamelCase(obj[key]);
+      return result;
+    }, {} as any);
+  }
+  return obj;
+}
+
 // 响应拦截器
 http.interceptors.response.use(
   (response: AxiosResponse) => {
+    // 自动将响应数据转换为驼峰命名，方便前端使用
+    if (response.data && typeof response.data === 'object') {
+      response.data = toCamelCase(response.data);
+    }
     return response;
   },
   async (error: AxiosError) => {
@@ -46,9 +64,9 @@ http.interceptors.response.use(
           // 注意：这里使用 axios.create() 创建的新实例，避免循环拦截
           const refreshResponse = await axios.post(`${API_BASE_URL}/users/token/refresh`, { refreshToken });
           
-          // 根据后端接口文档 (2.3 刷新 Token)，返回结构为 { code: 0, data: { accessToken, refreshToken } }
-          // 请根据实际情况调整判断逻辑，这里假设 code 0 或 200 为成功
-          if (refreshResponse.data.code === 0 || refreshResponse.data.code === 200) {
+          // 根据后端接口文档 (2.3 刷新 Token)，返回结构为 { code: 200, data: { accessToken, refreshToken } }
+          // 请根据实际情况调整判断逻辑，这里 code 200 为成功
+          if (refreshResponse.data.code === 200) {
              const { accessToken: newAccessToken, refreshToken: newRefreshToken } = refreshResponse.data.data;
 
              // 更新 Zustand Store 和 LocalStorage
