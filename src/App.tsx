@@ -9,7 +9,8 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LinksManagementPage } from './pages/LinksManagementPage';
-import { LinkDetailsPage } from './pages/LinkDetailsPage'; // Import the new LinkDetailsPage
+import { LinkDetailsPage } from './pages/LinkDetailsPage';
+import { Toaster } from 'sonner'; // Import Toaster
 
 // Placeholder components for other pages
 const NotFoundPage = () => <div>404 Not Found</div>;
@@ -42,36 +43,36 @@ const DashboardLayout = () => (
 
 function App() {
   return (
-    <Routes>
-      {/* Public Routes */}
-      <Route element={<GuestRoute />}>
-        <Route element={<PublicLayout />}>
-          <Route path="/" element={<LandingPage />} />
+    <>
+      <Toaster position="top-center" richColors /> {/* Add Toaster globally */}
+      <Routes>
+        {/* Public Routes */}
+        <Route element={<GuestRoute />}>
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<LandingPage />} />
+          </Route>
+          <Route element={<AuthLayout />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+          </Route>
         </Route>
-        <Route element={<AuthLayout />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-        </Route>
-      </Route>
 
-      {/* Protected Routes */}
-      <Route element={<ProtectedRoute />}>
-        <Route element={<DashboardLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/links" element={<LinksManagementPage />} />
-          <Route path="/links/:shortCode" element={<LinkDetailsPage />} /> {/* New route for LinkDetailsPage */}
-          {/* Add more protected routes here */}
+        {/* Protected Routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/links" element={<LinksManagementPage />} />
+            <Route path="/links/:shortCode" element={<LinkDetailsPage />} />
+            {/* Add more protected routes here */}
+          </Route>
         </Route>
-      </Route>
 
-      {/* Catch all - 404 Page */}
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        {/* Catch all - 404 Page */}
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   );
 }
 
-export default App;;
-;
-;
-;
+export default App;
 ;
