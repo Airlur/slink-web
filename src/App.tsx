@@ -10,10 +10,11 @@ import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LinksManagementPage } from './pages/LinksManagementPage';
 import { LinkDetailsPage } from './pages/LinkDetailsPage';
-import { Toaster } from 'sonner'; // Import Toaster
-
-// Placeholder components for other pages
-const NotFoundPage = () => <div>404 Not Found</div>;
+import { AnalyticsPage } from './pages/AnalyticsPage'; // Import AnalyticsPage
+import { SettingsPage } from './pages/SettingsPage';   // Import SettingsPage
+import { ProfilePage } from './pages/ProfilePage';     // Import ProfilePage
+import { NotFoundPage } from './pages/NotFoundPage';   // Import NotFoundPage
+import { Toaster } from 'sonner';
 
 // Route guards
 const ProtectedRoute = () => {
@@ -44,7 +45,7 @@ const DashboardLayout = () => (
 function App() {
   return (
     <>
-      <Toaster position="top-center" richColors /> {/* Add Toaster globally */}
+      <Toaster position="top-center" richColors />
       <Routes>
         {/* Public Routes */}
         <Route element={<GuestRoute />}>
@@ -63,7 +64,9 @@ function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/links" element={<LinksManagementPage />} />
             <Route path="/links/:shortCode" element={<LinkDetailsPage />} />
-            {/* Add more protected routes here */}
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
           </Route>
         </Route>
 
