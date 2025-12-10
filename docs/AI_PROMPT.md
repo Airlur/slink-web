@@ -143,3 +143,40 @@
     -   使用 Recharts 绘制极简彩色折线图、饼状图等。
     -   去掉网格线（CartesianGrid vertical={false}）。
     -   Tooltip 自定义样式，黑底白字。
+
+  📅 SLINK 前端开发计划
+
+  第一阶段：基础设施与类型定义 (Infrastructure & Foundation) - 已完成
+  目标：建立项目的“骨架”，确保数据交互和状态管理的规范性。
+   1. 类型定义 (`src/types`)：已完成 - 根据 API_REFERENCE.md 编写完整的 TypeScript 接口定义（User, ShortLink, Stats, Response 等）。
+   2. 网络请求封装 (`src/lib`)：已完成 - 配置 Axios 实例，处理拦截器（自动携带 Token、统一错误处理、Token 刷新逻辑）。
+   3. 状态管理 (`src/store`)：已完成 - 配置 TanStack Query QueryClient，使用 Zustand 创建 useAuthStore (处理登录状态、用户信息)。
+   4. 全局样式配置：已完成 - 在 index.css 中定义符合“现代极简风”的 CSS 变量（Zinc 色系、圆角、字体），并调整 Shadcn 组件的基础样式（如去除默认的粗边框）。
+
+  第二阶段：布局与路由架构 (Layout & Routing) - 已完成
+  目标：搭建应用的“外壳”，确立页面导航结构。
+   1. 路由配置 (`react-router`)：已完成 - 配置 App.tsx，划分路由守卫（GuestRoute vs ProtectedRoute）。
+   2. 公共布局 (Layout)：已完成 - 实现透明导航栏 (`Navbar`) 和页脚。
+   3. 管理后台布局 (DashboardLayout)：已完成 - 实现左侧固定侧边栏 (`Sidebar`) 和顶部面包屑导航 (`Header`)。
+   4. 认证页面布局 (AuthLayout)：已完成 - 实现分屏布局（左侧艺术图，右侧表单区域）。
+
+  第三阶段：高优先级 UI - 首页与认证 (Landing & Auth) - 已完成
+  目标：完成项目的“门面”，实现核心转化路径。
+   1. 落地页 (Landing Page)：已完成 - 实现 Hero 区域和“巨型输入框 (Magic Input)”（游客无需登录即可体验接口），实现结果展示卡片（Framer Motion 动画 + 模糊图表诱饵）。
+   2. 认证流程：已完成 - 实现登录/注册表单（React Hook Form + Zod 校验），集成验证码发送与倒计时逻辑。
+
+  第四阶段：核心业务 - 仪表盘与短链管理 (Dashboard & Link Management) - 已完成      
+  目标：实现 SaaS 的核心价值功能。
+   1. 仪表盘 (Home)：已完成 - 开发关键指标卡片（带迷你 Sparkline 趋势图），集成 Recharts 并深度定制样式（去网格、平滑曲线、自定义 Tooltip）。
+   2. 短链接列表：已完成 - 实现“行式卡片”风格的数据表格，实现筛选、排序、分页功能，开发创建/编辑短链弹窗 (`Dialog`)，包含高级设置（标签、有效期）。    
+
+  第五阶段：深度分析与详情页 (Analytics & Details) - 已完成
+  目标：提供深度的可视化数据分析。
+   1. 链接详情页：已完成 - 展示二维码、分享预览卡片 (OG Preview)。
+   2. 高级图表：已完成 - 开发交互式流量趋势图（时间轴缩放），开发地理分布热力图/列表，开发设备/来源甜甜圈图 (Donut Chart)。
+---
+
+  💡 建议的执行策略
+   * 原子化提交：每完成一个组件或页面模块，我都会进行一次完整性检查。
+   * UI 优先：鉴于你需要“Vercel-style”的高级感，我会花更多精力在 CSS 细节（边框、阴影、微交互）的打磨上，而不仅仅是功能实现。
+   * 每个阶段完成后，更新执行计划的状态。
