@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from 'react-router-dom';
 import http from '@/lib/http'; // 引入 axios 实例
-import { CreateShortlinkRequest, Shortlink, ApiResponse } from '@/types/api';
+import type { CreateShortlinkRequest, Shortlink, ApiResponse } from '@/types/api';
 import { toast } from 'sonner';
 
 export function LandingPage() {

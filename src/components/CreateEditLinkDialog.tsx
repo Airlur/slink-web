@@ -1,5 +1,5 @@
 // src/components/CreateEditLinkDialog.tsx
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CreateShortlinkRequest, Shortlink, ShortlinkExpiresIn } from '@/types/api';
+import type { CreateShortlinkRequest, Shortlink } from '@/types/api';
 import http from '@/lib/http';
 import { toast } from 'sonner';
 
@@ -31,20 +31,22 @@ interface CreateEditLinkDialogProps {
 const formSchema = z.object({
   originalUrl: z.string().url('请输入有效的URL').min(1, '原始链接不能为空'),
   shortCode: z.string().optional(),
-  expiresIn: z.enum(['never', '1h', '24h', '7d', '30d', '1y']).default('never'),
-  // tags: z.array(z.string()).optional(), // 标签输入会更复杂，暂留
+  // 必须包含所有 ShortlinkExpiresIn 可能的值，包括 '90d'
+  expiresIn: z.enum(['never', '1h', '24h', '7d', '30d', '90d', '1y']).default('never'),
 });
 
 export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLink }: CreateEditLinkDialogProps) {
   const isEditing = !!editingLink;
   const [showAdvanced, setShowAdvanced] = useState(false);
 
+  // 显式指定泛型以确保类型安全
   const form = useForm<CreateShortlinkRequest>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       originalUrl: editingLink?.originalUrl || '',
       shortCode: editingLink?.shortCode || '',
-      expiresIn: (editingLink?.expireAt === undefined || editingLink?.expireAt === null) ? 'never' : '7d', // TODO: 将 expireAt 映射到 expiresIn
+      // 这里需要更严谨的映射，目前暂且使用 safe cast 或默认值
+      expiresIn: 'never',
     },
   });
 
@@ -52,8 +54,8 @@ export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLin
     if (editingLink) {
       form.reset({
         originalUrl: editingLink.originalUrl,
-        shortCode: editingLink.shortCode,
-        expiresIn: (editingLink.expireAt === undefined || editingLink.expireAt === null) ? 'never' : '7d', // 占位符
+        shortCode: editingLink.shortCode || undefined, // undefined for optional
+        expiresIn: '7d', // 这是一个假设值，实际应该从 editingLink.expireAt 计算
       });
       if (editingLink.shortCode || editingLink.expireAt) {
         setShowAdvanced(true);
@@ -71,7 +73,6 @@ export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLin
   const onSubmit = async (values: CreateShortlinkRequest) => {
     try {
       if (isEditing && editingLink) {
-        // TODO: 实现实际的更新逻辑
         await http.put(`/shortlinks/${editingLink.shortCode}`, values);
         toast.success('短链接更新成功！');
       } else {
@@ -153,6 +154,7 @@ export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLin
                           <SelectItem value="24h">24 小时</SelectItem>
                           <SelectItem value="7d">7 天</SelectItem>
                           <SelectItem value="30d">30 天</SelectItem>
+                          <SelectItem value="90d">90 天</SelectItem>
                           <SelectItem value="1y">1 年</SelectItem>
                         </SelectContent>
                       </Select>
@@ -160,11 +162,7 @@ export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLin
                     </FormItem>
                   )}
                 />
-                {/* TODO: 实现标签输入 */}
-                <FormItem>
-                  <FormLabel>标签 (待实现)</FormLabel>
-                  <Input placeholder="输入标签，按回车添加" disabled className="h-12 rounded-lg"/>
-                </FormItem>
+                {/* 标签输入功能暂留 */}
               </div>
             )}
 

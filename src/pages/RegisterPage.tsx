@@ -16,7 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import http from '@/lib/http';
-import { ApiResponse, RegisterRequest, SendCaptchaRequest, SendCaptchaResponse, VerifyCaptchaRequest } from '@/types/api';
+import { type ApiResponse, type RegisterRequest, type SendCaptchaRequest, type SendCaptchaResponse, type VerifyCaptchaRequest } from '@/types/api';
 import { toast } from 'sonner';
 
 const formSchema = z.object({
@@ -45,7 +45,7 @@ export function RegisterPage() {
   const account = form.watch('account');
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: ReturnType<typeof setInterval>;
     if (captchaCountdown > 0) {
       setCanSendCaptcha(false);
       timer = setInterval(() => {

@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuthStore } from '@/store/auth';
 import http from '@/lib/http';
-import { ApiResponse, LoginRequest, LoginResponse } from '@/types/api';
+import type { ApiResponse, LoginRequest, LoginResponse } from '@/types/api';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 
