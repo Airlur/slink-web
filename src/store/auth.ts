@@ -26,21 +26,26 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   setUser: (user) => {
+    localStorage.setItem('user', JSON.stringify(user));
     set({ user });
   },
 
   logout: () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
     set({ accessToken: null, refreshToken: null, user: null, isAuthenticated: false });
   },
 
   initializeAuth: () => {
     const accessToken = localStorage.getItem('accessToken');
     const refreshToken = localStorage.getItem('refreshToken');
+    const userStr = localStorage.getItem('user');
+    
     // 在真实应用中，你可能会在这里验证 token 或获取用户数据
     if (accessToken && refreshToken) {
-      set({ accessToken, refreshToken, isAuthenticated: true });
+      const user = userStr ? JSON.parse(userStr) : null;
+      set({ accessToken, refreshToken, user, isAuthenticated: true });
       // TODO: 如果需要，在这里获取用户个人资料，或解码 JWT 以获取基本用户信息
     }
   },
