@@ -39,74 +39,73 @@ export function LoginPage() {
   const onSubmit = async (values: LoginRequest) => {
     try {
       const res = await http.post<ApiResponse<LoginResponse>>('/login', values);
-      if (res.data.code === 0 && res.data.data) {
+      if (res.data.code === 200 || res.data.code === 0) { // 兼容 code 200
         setTokens(res.data.data.accessToken, res.data.data.refreshToken);
         setUser(res.data.data.user);
-        toast.success('登录成功！');
-        navigate('/dashboard'); // 重定向到仪表盘
+        toast.success(res.data.message || '登录成功！');
+        navigate('/dashboard');
       } else {
         toast.error(res.data.message || '登录失败，请检查用户名或密码。');
       }
     } catch (error: any) {
-      toast.error(error.response?.data?.message || '登录失败，请稍后再试。');
+      const errorMsg = error.response?.data?.message || '登录失败，请稍后再试。';
+      toast.error(errorMsg);
       console.error('Login error:', error);
     }
   };
 
   return (
-    <Card className="mx-auto max-w-sm rounded-xl">
-      <CardHeader>
-        <CardTitle className="text-2xl">登录</CardTitle>
-        <CardDescription>
-          输入您的用户名和密码以登录您的账户
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
-            <FormField
-              control={form.control}
-              name="username"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>用户名</FormLabel>
-                  <FormControl>
-                    <Input placeholder="您的用户名" {...field} className="h-12 rounded-lg" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
+    <div className="w-full"> {/* 移除 Card 包装，使用纯净布局或保持统一宽度 */}
+      <div className="flex flex-col space-y-2 text-center mb-8">
+        <h1 className="text-2xl font-semibold tracking-tight">登录账户</h1>
+        <p className="text-sm text-muted-foreground">
+          输入您的用户名和密码以继续
+        </p>
+      </div>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
+          <FormField
+            control={form.control}
+            name="username"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>用户名</FormLabel>
+                <FormControl>
+                  <Input placeholder="您的用户名" {...field} className="h-11 rounded-md" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <div className="flex items-center justify-between">
                   <FormLabel>密码</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="您的密码" {...field} className="h-12 rounded-lg" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" className="w-full h-12 rounded-lg" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? '登录中...' : '登录'}
-            </Button>
-            <div className="mt-4 text-center text-sm">
-              还没有账户？{' '}
-              <Link to="/register" className="underline">
-                注册
-              </Link>
-            </div>
-            <div className="text-center text-sm">
-              <Link to="/forgot-password" className="underline">
-                忘记密码？
-              </Link>
-            </div>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+                  <Link to="/forgot-password" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+                    忘记密码？
+                  </Link>
+                </div>
+                <FormControl>
+                  <Input type="password" placeholder="您的密码" {...field} className="h-11 rounded-md" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button type="submit" className="w-full h-11 rounded-md mt-2" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? '登录中...' : '登录'}
+          </Button>
+          <div className="mt-4 text-center text-sm text-muted-foreground">
+            还没有账户？{' '}
+            <Link to="/register" className="underline underline-offset-4 hover:text-primary">
+              立即注册
+            </Link>
+          </div>
+        </form>
+      </Form>
+    </div>
   );
 }

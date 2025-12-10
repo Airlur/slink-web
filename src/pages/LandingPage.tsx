@@ -46,22 +46,21 @@ export function LandingPage() {
 
       // console.log('API Response:', response.data); // Debug logging
 
-      // 放宽判断逻辑：只要有 data 字段且不为空，或者 code 为 0，都视为成功
-      if (response.data && (response.data.code === 0 || response.data.data)) {
-        // 优先取 response.data.data，如果不存在则尝试直接取 response.data (兼容某些直接返回对象的接口)
-        const linkData = response.data.data || (response.data as unknown as Shortlink);
+      // 严格检查 code 为 200 或 0 (兼容旧习惯)，且 data 存在
+      if (response.data && (response.data.code === 200 || response.data.code === 0) && response.data.data) {
+        const linkData = response.data.data;
         
         if (linkData && linkData.shortUrl) {
           setGeneratedLink(linkData);
           toast.success('短链接生成成功！');
-          setError(null); // 确保清除错误状态
+          setError(null);
         } else {
-          // 数据结构不符合预期
           throw new Error('返回数据格式错误，缺少 shortUrl');
         }
       } else {
-        setError(response.data.message || '短链接生成失败。');
-        toast.error(response.data.message || '短链接生成失败。');
+        const errorMsg = response.data?.message || '短链接生成失败。';
+        setError(errorMsg);
+        toast.error(errorMsg);
       }
     } catch (err: any) {
       console.error('Failed to shorten link:', err);
