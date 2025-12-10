@@ -50,12 +50,16 @@ export function DashboardPage() {
         // 注意：这里假设 /shortlinks/my 接口存在并支持分页
         const linksRes = await http.get<ApiResponse<{ data: Shortlink[], pagination: { total: number } }>>('/shortlinks/my?page=1&limit=5&sort_by=created_at_desc');
         
-        if (linksRes.data.code === 0) {
-          const linksData = linksRes.data.data;
+        if (linksRes.data.code === 200 && linksRes.data.data) {
+          const responseData = linksRes.data.data;
+          // 适配 data.data 是数组的情况
+          const recentLinksList = Array.isArray(responseData.data) ? responseData.data : [];
+          const totalCount = responseData.pagination ? responseData.pagination.total : 0;
+
           setMetrics(prev => ({
             ...prev,
-            totalLinks: linksData.pagination.total, // 使用分页总数
-            recentLinks: linksData.data, // 修正：取内部的 data 数组
+            totalLinks: totalCount,
+            recentLinks: recentLinksList,
           }));
         }
 

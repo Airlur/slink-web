@@ -45,13 +45,24 @@ export function LinksManagementPage() {
         }
       });
       
-      if (res.data.code === 0 && res.data.data) {
-        setLinks(res.data.data.data); // 修正：取 res.data.data.data 数组
-        setPagination({
-          page: res.data.data.pagination.page,
-          limit: res.data.data.pagination.limit,
-          total: res.data.data.pagination.total
-        });
+      if (res.data.code === 200 && res.data.data) {
+        // 尝试适配两种可能的结构：
+        // 1. 文档结构: data.data 是数组
+        // 2. 扁平结构: data 本身是数组 (虽然类型定义里有 pagination，但以防万一)
+        const linksData = Array.isArray(res.data.data) ? res.data.data : res.data.data.data;
+        const paginationData = res.data.data.pagination || { page: 1, limit: 10, total: 0 };
+
+        if (Array.isArray(linksData)) {
+          setLinks(linksData);
+          setPagination({
+            page: paginationData.page,
+            limit: paginationData.limit,
+            total: paginationData.total
+          });
+        } else {
+          console.warn('API 返回的数据格式不符合预期:', res.data);
+          setLinks([]);
+        }
       }
     } catch (error) {
       console.error('获取链接列表失败:', error);
