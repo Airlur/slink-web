@@ -4,12 +4,12 @@ import { QueryClient } from '@tanstack/react-query';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      refetchOnWindowFocus: false, // Prevents unnecessary refetches
-      retry: 2, // Retries failed queries twice
-      staleTime: 1000 * 60 * 5, // Data is considered fresh for 5 minutes
+      refetchOnWindowFocus: false, // 阻止窗口聚焦时自动刷新
+      retry: 2, // 失败查询重试两次
+      staleTime: 1000 * 60 * 5, // 数据 5 分钟内视为新鲜
     },
     mutations: {
-      // Common mutation options can go here
+      // 可以在这里放置通用的变更选项
     },
   },
 });

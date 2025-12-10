@@ -2,7 +2,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Copy, Download, Edit } from 'lucide-react';
+import { Copy, Download, Edit, Loader2 } from 'lucide-react';
 import QRCode from 'react-qr-code'; // 假设已安装 react-qr-code
 import { toast } from 'sonner';
 import {
@@ -21,55 +21,11 @@ import {
   Legend,
 } from 'recharts';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Separator } from '@/components/ui/separator';
-
-// 模拟数据
-const dummyLinkDetails = {
-  shortCode: 'slink-abc',
-  shortUrl: 'https://slink.me/slink-abc',
-  originalUrl: 'https://example.com/a/very/long/original/url/for/testing',
-  createdAt: '2023-11-20T10:00:00Z',
-  totalClicks: 12345,
-  share: {
-    title: '示例短链接',
-    desc: '这是一个示例短链接的描述。',
-    image: 'https://via.placeholder.com/1200x630/2563eb/ffffff?text=SLINK+OG+Image',
-  },
-};
-
-const trendData = [
-  { name: '11/20', clicks: 120 },
-  { name: '11/21', clicks: 200 },
-  { name: '11/22', clicks: 150 },
-  { name: '11/23', clicks: 300 },
-  { name: '11/24', clicks: 250 },
-  { name: '11/25', clicks: 400 },
-  { name: '11/26', clicks: 350 },
-];
-
-const geoData = [
-  { name: '广东', value: 300 },
-  { name: '北京', value: 200 },
-  { name: '上海', value: 150 },
-  { name: '浙江', value: 100 },
-  { name: '四川', value: 80 },
-];
-
-const deviceData = [
-  { name: 'Desktop', value: 500 },
-  { name: 'Mobile', value: 300 },
-  { name: 'Tablet', value: 100 },
-];
+import { useState, useEffect } from 'react';
+import http from '@/lib/http';
+import type { ApiResponse, Shortlink, StatsTrendResponse, StatsLogsResponse, AccessLog } from '@/types/api';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#AF19FF'];
-
-const accessLogs = [
-  { id: 1, ip: '192.168.1.1', time: '2023-12-09 14:23:00', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/108.0.0.0' },
-  { id: 2, ip: '192.168.1.2', time: '2023-12-09 14:23:15', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/537.36' },
-  { id: 3, ip: '192.168.1.3', time: '2023-12-09 14:23:30', userAgent: 'Mozilla/5.0 (Linux; Android 10) Firefox/107.0' },
-  { id: 4, ip: '192.168.1.4', time: '2023-12-09 14:23:45', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_5 like Mac OS X) Chrome/83.0.4103.88' },
-  { id: 5, ip: '192.168.1.5', time: '2023-12-09 14:24:00', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/108.0.0.0' },
-];
 
 // Recharts 自定义 Tooltip
 const CustomTooltip = ({ active, payload, label }: any) => {
@@ -86,12 +42,62 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 
 export function LinkDetailsPage() {
   const { shortCode } = useParams<{ shortCode: string }>();
+  const [link, setLink] = useState<Shortlink | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [trendData, setTrendData] = useState<any[]>([]);
+  const [logs, setLogs] = useState<AccessLog[]>([]);
 
-  if (!shortCode) {
-    return <div>找不到短链接。</div>;
-  }
+  // 占位数据 (等待后端实现相关统计接口)
+  const [geoData, setGeoData] = useState([
+    { name: '暂无数据', value: 0 },
+  ]);
+  const [deviceData, setDeviceData] = useState([
+    { name: '暂无数据', value: 0 },
+  ]);
 
-  const { shortUrl, originalUrl, totalClicks, share } = dummyLinkDetails;
+  useEffect(() => {
+    if (!shortCode) return;
+
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        // 1. 获取链接基础详情
+        const linkRes = await http.get<ApiResponse<Shortlink>>(`/shortlinks/${shortCode}`);
+        if (linkRes.data.code === 0) {
+          setLink(linkRes.data.data);
+        }
+
+        // 2. 获取趋势数据
+        try {
+          // 假设后端接口支持 query 参数
+          const trendRes = await http.get<ApiResponse<StatsTrendResponse>>(`/shortlinks/${shortCode}/stats/trend?granularity=day`);
+          if (trendRes.data.code === 0 && trendRes.data.data?.trend) {
+             setTrendData(trendRes.data.data.trend.map(t => ({ name: t.time, clicks: t.count })));
+          }
+        } catch (e) { console.warn('获取趋势失败或接口未就绪', e); }
+
+        // 3. 获取访问日志
+        try {
+          const logsRes = await http.get<ApiResponse<StatsLogsResponse>>(`/shortlinks/${shortCode}/stats/logs?page=1&page_size=50`);
+          if (logsRes.data.code === 0 && logsRes.data.data?.data) {
+            setLogs(logsRes.data.data.data);
+          }
+        } catch (e) { console.warn('获取日志失败或接口未就绪', e); }
+
+        // TODO: 获取地理分布和设备分布 (接口待确认)
+        // const geoRes = await http.get(...)
+        // const deviceRes = await http.get(...)
+
+      } catch (error) {
+        console.error('加载详情失败:', error);
+        toast.error('无法加载链接详情');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [shortCode]);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -126,6 +132,17 @@ export function LinkDetailsPage() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!link) {
+    return <div>找不到该短链接信息。</div>;
+  }
 
   return (
     <div className="space-y-6">
@@ -134,10 +151,10 @@ export function LinkDetailsPage() {
         <CardContent className="flex flex-col gap-6 p-6 lg:flex-row lg:items-center lg:justify-between">
           {/* 左侧: 二维码 */}
           <div className="flex flex-col items-center gap-2 lg:w-1/4">
-            <div className="rounded-lg border p-2">
+            <div className="rounded-lg border p-2 bg-white">
               <QRCode
                 id="qrcode-svg"
-                value={shortUrl}
+                value={link.shortUrl}
                 size={128}
                 level="H"
                 bgColor="#ffffff"
@@ -151,14 +168,14 @@ export function LinkDetailsPage() {
 
           {/* 中间: 短链接信息 */}
           <div className="flex-1 space-y-2 text-center lg:text-left lg:w-1/2">
-            <h2 className="text-4xl font-bold text-primary lg:text-5xl">{shortUrl.replace('https://slink.me/', '')}</h2>
-            <p className="truncate text-lg text-muted-foreground">{originalUrl}</p>
+            <h2 className="text-4xl font-bold text-primary lg:text-5xl">{link.shortUrl.split('/').pop()}</h2>
+            <p className="truncate text-lg text-muted-foreground">{link.originalUrl}</p>
             <div className="flex items-center justify-center gap-2 lg:justify-start">
-              <Button size="sm" onClick={() => handleCopy(shortUrl)}>
+              <Button size="sm" onClick={() => handleCopy(link.shortUrl)}>
                 <Copy className="mr-2 h-4 w-4" /> 复制短链接
               </Button>
               <Button variant="outline" size="sm" asChild>
-                <Link to={`/links/${shortCode}/edit`}>
+                <Link to={`/links/${link.shortCode}/edit`}>
                   <Edit className="mr-2 h-4 w-4" /> 编辑
                 </Link>
               </Button>
@@ -172,13 +189,15 @@ export function LinkDetailsPage() {
                 <CardDescription className="text-center text-xs">社交分享预览</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                {share?.image && (
-                  <img src={share.image} alt="OG Image" className="aspect-video w-full object-cover" />
+                {link.share?.image ? (
+                  <img src={link.share.image} alt="OG Image" className="aspect-video w-full object-cover" />
+                ) : (
+                   <div className="aspect-video w-full bg-zinc-100 flex items-center justify-center text-muted-foreground text-xs">暂无预览图</div>
                 )}
                 <div className="p-3">
-                  <p className="line-clamp-1 text-sm font-semibold">{share?.title || '未设置标题'}</p>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">{share?.desc || '未设置描述'}</p>
-                  <p className="text-xs text-muted-foreground">{new URL(originalUrl).hostname}</p>
+                  <p className="line-clamp-1 text-sm font-semibold">{link.share?.title || '未设置标题'}</p>
+                  <p className="line-clamp-2 text-xs text-muted-foreground">{link.share?.desc || '未设置描述'}</p>
+                  <p className="text-xs text-muted-foreground">{new URL(link.originalUrl).hostname}</p>
                 </div>
               </CardContent>
             </Card>
@@ -196,21 +215,25 @@ export function LinkDetailsPage() {
           </CardHeader>
           <CardContent>
             <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={trendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorClicks" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8884d8" stopOpacity={0.8} />
-                      <stop offset="95%" stopColor="#8884d8" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Area type="monotone" dataKey="clicks" stroke="#8884d8" fillOpacity={1} fill="url(#colorClicks)" />
-                </AreaChart>
-              </ResponsiveContainer>
+              {trendData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorClicks" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#8884d8" stopOpacity={0.8} />
+                        <stop offset="95%" stopColor="#8884d8" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Area type="monotone" dataKey="clicks" stroke="#8884d8" fillOpacity={1} fill="url(#colorClicks)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-muted-foreground">暂无趋势数据</div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -224,11 +247,11 @@ export function LinkDetailsPage() {
             <div className="h-[250px] flex gap-4">
               {/* 地图占位符 */}
               <div className="flex-1 flex items-center justify-center bg-muted rounded-md text-muted-foreground text-sm">
-                地图（待实现）
+                地图（需接入 /stats/geo 接口）
               </div>
               <div className="w-1/3 space-y-1">
                 {geoData.map((data, index) => (
-                  <div key={data.name} className="flex justify-between text-sm">
+                  <div key={data.name || index} className="flex justify-between text-sm">
                     <span>{data.name}</span>
                     <span className="font-medium">{data.value}</span>
                   </div>
@@ -245,26 +268,30 @@ export function LinkDetailsPage() {
           </CardHeader>
           <CardContent>
             <div className="h-[250px] flex items-center justify-center">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                  <Pie
-                    data={deviceData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    paddingAngle={5}
-                    dataKey="value"
-                  >
-                    {deviceData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<CustomTooltip />} />
-                  <Legend layout="vertical" align="right" verticalAlign="middle" />
-                </PieChart>
-              </ResponsiveContainer>
+              {deviceData[0].name === '暂无数据' ? (
+                 <div className="text-muted-foreground text-sm">暂无设备数据 (需接入 /stats/devices 接口)</div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                    <Pie
+                      data={deviceData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {deviceData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CustomTooltip />} />
+                    <Legend layout="vertical" align="right" verticalAlign="middle" />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -283,16 +310,16 @@ export function LinkDetailsPage() {
             </TabsList>
             <TabsContent value="recent" className="mt-4">
               <div className="space-y-4">
-                {accessLogs.map((log) => (
-                  <div key={log.id} className="rounded-md border p-3 text-sm">
+                {logs.map((log, index) => (
+                  <div key={index} className="rounded-md border p-3 text-sm">
                     <div className="flex items-center justify-between">
                       <p className="font-medium">{log.ip}</p>
-                      <p className="text-muted-foreground">{log.time}</p>
+                      <p className="text-muted-foreground">{log.timestamp ? new Date(log.timestamp).toLocaleString() : '-'}</p>
                     </div>
                     <p className="text-muted-foreground truncate">{log.userAgent}</p>
                   </div>
                 ))}
-                {accessLogs.length === 0 && (
+                {logs.length === 0 && (
                   <p className="text-center text-muted-foreground">没有访问日志。</p>
                 )}
               </div>

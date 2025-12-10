@@ -1,6 +1,6 @@
 // src/store/auth.ts
 import { create } from 'zustand';
-import { User } from '@/types/api';
+import type { User } from '@/types/api'; // 添加 type 关键字修复导入报错
 
 interface AuthState {
   accessToken: string | null;

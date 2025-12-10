@@ -6,13 +6,13 @@ export function Navbar() {
   return (
     <nav className="fixed inset-x-0 top-0 z-50 border-b border-zinc-200/50 bg-white/50 backdrop-blur-md dark:border-zinc-800/50 dark:bg-black/50">
       <div className="container mx-auto flex h-14 items-center justify-between px-4">
-        {/* Left: Logo + SLINK */}
+        {/* 左侧: Logo + SLINK */}
         <Link to="/" className="flex items-center space-x-2 text-lg font-bold">
-          {/* Placeholder for actual Logo component */}
+          {/* 这里可以放置实际的 Logo 组件 */}
           <span>SLINK</span>
         </Link>
 
-        {/* Right: Auth Buttons */}
+        {/* 右侧: 认证按钮 */}
         <div className="flex items-center space-x-4">
           <Button asChild variant="ghost" className="rounded-full px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800">
             <Link to="/register">注册</Link>
