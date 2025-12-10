@@ -24,7 +24,7 @@ const formSchema = z.object({
   password: z.string()
     .min(6, '密码至少6个字符')
     .max(32, '密码最多32个字符')
-    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/, '密码必须包含大写字母、小写字母、数字和特殊字符'),
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/, '密码必须包含6-32位大写字母、小写字母、数字和特殊字符'),
   confirmPassword: z.string(),
   account: z.string().email('请输入有效的邮箱地址'), // 邮箱
   captcha: z.string().length(6, '验证码为6位数字'),
@@ -161,7 +161,7 @@ export function RegisterPage() {
               <FormItem>
                 <FormLabel>密码</FormLabel>
                 <FormControl>
-                  <Input type="password" placeholder="包含大小写字母、数字和特殊字符" {...field} className="h-11 rounded-md" />
+                  <Input type="password" placeholder="包含6-32位大小写字母、数字和特殊字符" {...field} className="h-11 rounded-md" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
