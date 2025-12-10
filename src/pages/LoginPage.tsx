@@ -21,8 +21,13 @@ import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 
 const formSchema = z.object({
-  username: z.string().min(3, '用户名至少3个字符').max(32, '用户名最多32个字符'),
-  password: z.string().min(6, '密码至少6个字符').max(32, '密码最多32个字符'),
+  username: z.string().min(1, '请输入用户名').max(32, '用户名最多32个字符'), // 登录移除最小3字符限制
+  password: z.string()
+    .min(6, '密码至少6个字符')
+    .max(32, '密码最多32个字符')
+    // 登录时通常不强制校验密码复杂度，只校验长度，以免暴露规则或阻碍旧密码用户
+    // 如果必须校验，取消下面注释
+    // .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/, '密码必须包含大小写字母、数字和特殊字符'),
 });
 
 export function LoginPage() {
@@ -39,7 +44,8 @@ export function LoginPage() {
   const onSubmit = async (values: LoginRequest) => {
     try {
       const res = await http.post<ApiResponse<LoginResponse>>('/login', values);
-      if (res.data.code === 200 || res.data.code === 0) { // 兼容 code 200
+      // 严格检查 code 200
+      if (res.data.code === 200) { 
         setTokens(res.data.data.accessToken, res.data.data.refreshToken);
         setUser(res.data.data.user);
         toast.success(res.data.message || '登录成功！');

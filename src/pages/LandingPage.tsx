@@ -46,8 +46,8 @@ export function LandingPage() {
 
       // console.log('API Response:', response.data); // Debug logging
 
-      // 严格检查 code 为 200 或 0 (兼容旧习惯)，且 data 存在
-      if (response.data && (response.data.code === 200 || response.data.code === 0) && response.data.data) {
+      // 严格检查 code 为 200，且 data 存在
+      if (response.data && response.data.code === 200 && response.data.data) {
         const linkData = response.data.data;
         
         if (linkData && linkData.shortUrl) {

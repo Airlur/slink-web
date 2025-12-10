@@ -21,9 +21,12 @@ import { useNavigate } from 'react-router-dom';
 
 const formSchema = z.object({
   username: z.string().min(3, '用户名至少3个字符').max(32, '用户名最多32个字符'),
-  account: z.string().email('请输入有效的邮箱地址'), // 暂时假设使用邮箱
-  password: z.string().min(6, '密码至少6个字符').max(32, '密码最多32个字符'),
+  password: z.string()
+    .min(6, '密码至少6个字符')
+    .max(32, '密码最多32个字符')
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/, '密码必须包含大写字母、小写字母、数字和特殊字符'),
   confirmPassword: z.string(),
+  account: z.string().email('请输入有效的邮箱地址'), // 邮箱
   captcha: z.string().length(6, '验证码为6位数字'),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "两次输入的密码不一致",
@@ -42,9 +45,9 @@ export function RegisterPage() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       username: '',
-      account: '',
       password: '',
       confirmPassword: '',
+      account: '',
       captcha: '',
     },
   });
@@ -66,10 +69,13 @@ export function RegisterPage() {
   }, [captchaCountdown]);
 
   const sendCaptcha = async () => {
-    if (!account || !z.string().email().safeParse(account).success) {
+    // 单独触发邮箱字段校验
+    const isEmailValid = await form.trigger('account');
+    if (!isEmailValid) {
       toast.error('请输入有效的邮箱地址。');
       return;
     }
+    
     setCanSendCaptcha(false);
     try {
       const captchaReq: SendCaptchaRequest = {
@@ -78,9 +84,8 @@ export function RegisterPage() {
         type: 'email',
       };
       const res = await http.post<ApiResponse<SendCaptchaResponse>>('/captcha/send', captchaReq);
-      // 兼容 code 200 或 0
-      if (res.data.code === 200 || res.data.code === 0) {
-        // 部分后端接口返回数据可能直接在 data 中，也可能在 data.data 中，做兼容处理
+      // 严格检查 code 200
+      if (res.data.code === 200) {
         const expireSecond = res.data.data?.next_send_second || 60; 
         setCaptchaCountdown(expireSecond);
         setCaptchaSent(true);
@@ -99,19 +104,18 @@ export function RegisterPage() {
 
   const onSubmit = async (values: ExtendedRegisterRequest) => {
     try {
-      // 构造符合后端 RegisterRequest 接口的数据 (移除 confirmPassword)
       const registerData: RegisterRequest = {
         username: values.username,
         password: values.password,
         account: values.account,
         captcha: values.captcha,
-        type: 'email', // 默认类型
+        type: 'email',
       };
 
-      // 注意：直接调用注册接口，后端应负责验证码校验逻辑，无需前端先调 verify
       const registerRes = await http.post<ApiResponse>('/register', registerData);
       
-      if (registerRes.data.code === 200 || registerRes.data.code === 0) {
+      // 严格检查 code 200
+      if (registerRes.data.code === 200) {
         toast.success(registerRes.data.message || '注册成功！请登录。');
         form.reset(); 
         setCaptchaCountdown(0);
@@ -152,25 +156,12 @@ export function RegisterPage() {
           />
           <FormField
             control={form.control}
-            name="account"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>邮箱</FormLabel>
-                <FormControl>
-                  <Input placeholder="您的邮箱" {...field} className="h-11 rounded-md" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
             name="password"
             render={({ field }) => (
               <FormItem>
                 <FormLabel>密码</FormLabel>
                 <FormControl>
-                  <Input type="password" placeholder="您的密码" {...field} className="h-11 rounded-md" />
+                  <Input type="password" placeholder="包含大小写字母、数字和特殊字符" {...field} className="h-11 rounded-md" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -184,6 +175,19 @@ export function RegisterPage() {
                 <FormLabel>确认密码</FormLabel>
                 <FormControl>
                   <Input type="password" placeholder="再次输入密码" {...field} className="h-11 rounded-md" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="account"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>邮箱</FormLabel>
+                <FormControl>
+                  <Input placeholder="您的邮箱" {...field} className="h-11 rounded-md" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
