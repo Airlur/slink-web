@@ -55,7 +55,7 @@ export function DashboardPage() {
           setMetrics(prev => ({
             ...prev,
             totalLinks: linksData.pagination.total, // 使用分页总数
-            recentLinks: linksData.data,
+            recentLinks: linksData.data, // 修正：取内部的 data 数组
           }));
         }
 

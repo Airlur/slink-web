@@ -46,7 +46,7 @@ export function LinksManagementPage() {
       });
       
       if (res.data.code === 0 && res.data.data) {
-        setLinks(res.data.data.data);
+        setLinks(res.data.data.data); // 修正：取 res.data.data.data 数组
         setPagination({
           page: res.data.data.pagination.page,
           limit: res.data.data.pagination.limit,
@@ -98,23 +98,22 @@ export function LinksManagementPage() {
 
   return (
     <div className="space-y-6">
-      {/* 工具栏 */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="relative w-full max-w-sm">
+      {/* 工具栏 - 优化响应式布局，防止内容被遮挡 */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-xs md:max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input 
             placeholder="搜索短链接..." 
             className="pl-9" 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            // 实际搜索通常需要防抖或回车触发，这里暂未实现
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* 按标签筛选 (占位符) */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-1">
+              <Button variant="outline" className="gap-1 px-3">
                 标签 <ChevronDown className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -128,8 +127,10 @@ export function LinksManagementPage() {
           {/* 排序方式 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-1">
-                排序方式 <ChevronDown className="h-4 w-4" />
+              <Button variant="outline" className="gap-1 px-3">
+                <span className="hidden sm:inline">排序方式</span>
+                <span className="sm:hidden">排序</span>
+                <ChevronDown className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -140,7 +141,8 @@ export function LinksManagementPage() {
 
           <Button onClick={openCreateDialog} className="gap-1">
             <Plus className="h-4 w-4" />
-            创建链接
+            <span className="hidden sm:inline">创建链接</span>
+            <span className="sm:hidden">新建</span>
           </Button>
         </div>
       </div>
