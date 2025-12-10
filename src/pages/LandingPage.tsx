@@ -44,9 +44,21 @@ export function LandingPage() {
 
       const response = await http.post<ApiResponse<Shortlink>>('/shortlinks', requestBody);
 
-      if (response.data.code === 0 && response.data.data) {
-        setGeneratedLink(response.data.data);
-        toast.success('短链接生成成功！');
+      // console.log('API Response:', response.data); // Debug logging
+
+      // 放宽判断逻辑：只要有 data 字段且不为空，或者 code 为 0，都视为成功
+      if (response.data && (response.data.code === 0 || response.data.data)) {
+        // 优先取 response.data.data，如果不存在则尝试直接取 response.data (兼容某些直接返回对象的接口)
+        const linkData = response.data.data || (response.data as unknown as Shortlink);
+        
+        if (linkData && linkData.shortUrl) {
+          setGeneratedLink(linkData);
+          toast.success('短链接生成成功！');
+          setError(null); // 确保清除错误状态
+        } else {
+          // 数据结构不符合预期
+          throw new Error('返回数据格式错误，缺少 shortUrl');
+        }
       } else {
         setError(response.data.message || '短链接生成失败。');
         toast.error(response.data.message || '短链接生成失败。');
