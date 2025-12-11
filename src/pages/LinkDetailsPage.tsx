@@ -151,7 +151,7 @@ export function LinkDetailsPage() {
 
   // 下载卡片 (html2canvas)
   const handleDownloadCard = async () => {
-    const element = document.getElementById('share-card-preview');
+    const element = document.getElementById('poster-canvas'); // Target the hidden fixed-size poster
     if (!element) {
       toast.error('找不到预览卡片');
       return;
@@ -322,14 +322,14 @@ export function LinkDetailsPage() {
             </div>
           </div>
 
-          {/* 右侧：分享海报与二维码 (预览区域 id="share-card-preview") */}
+          {/* 右侧：分享海报与二维码 */}
           <div className="xl:w-96 border-t xl:border-t-0 xl:border-l bg-zinc-50/50 dark:bg-zinc-900/50 p-6 flex flex-col gap-4">
             <h3 className="text-sm font-medium flex items-center gap-2">
               <Share2 className="h-4 w-4" /> 分享卡片
             </h3>
             
-            {/* 这个 div 将被 html2canvas 截图 */}
-            <div id="share-card-preview" className="relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden group bg-white dark:bg-zinc-950">
+            {/* UI 预览卡片 (响应式) */}
+            <div className="relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden group bg-white dark:bg-zinc-950">
               <div className="aspect-[1.91/1] w-full bg-muted relative flex items-center justify-center overflow-hidden">
                 {link.share?.image ? (
                   <img src={link.share.image} alt="OG" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" crossOrigin="anonymous" />
@@ -348,22 +348,23 @@ export function LinkDetailsPage() {
                 <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
                   {link.share?.desc || '未设置描述信息...'}
                 </p>
-                <p className="text-[10px] text-muted-foreground uppercase opacity-70 flex items-center gap-1">
-                  <img
-                      src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=16`}
-                      alt="Icon"
-                      className="h-3 w-3 object-cover"
-                      onError={(e) => { e.currentTarget.src = '/assets/favicon.svg'; }}
-                      crossOrigin="anonymous"
-                    />
-                  {new URL(link.originalUrl).hostname}
-                </p>
+                <div className="flex items-center gap-1.5 mt-2 opacity-70">
+                  <img 
+                    src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`} 
+                    alt="Favicon"
+                    className="w-3.5 h-3.5 rounded-sm"
+                    crossOrigin="anonymous"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                  <p className="text-[10px] text-muted-foreground uppercase font-medium">
+                    {new URL(link.originalUrl).hostname}
+                  </p>
+                </div>
               </div>
 
               {/* QR Code Overlay */}
               <div className="absolute bottom-3 right-3 bg-white p-1.5 rounded-lg border shadow-sm z-10">
                 <QRCode
-                  id="qrcode-svg"
                   value={link.shortUrl}
                   size={72}
                   level="M"
@@ -373,32 +374,56 @@ export function LinkDetailsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" size="sm" onClick={handleDownloadCard}>
-                <Download className="mr-2 h-4 w-4" /> 下载卡片
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="default" size="sm">
-                    <Share2 className="mr-2 h-4 w-4" /> 分享卡片
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => handleSocialShare('twitter')} className="gap-2">
-                    <TwitterIcon /> Twitter / X
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleSocialShare('facebook')} className="gap-2">
-                    <FacebookIcon /> Facebook
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleSocialShare('qq')} className="gap-2">
-                    <QQIcon /> QQ 分享
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleSocialShare('wechat')} className="gap-2">
-                    <WechatIcon /> 微信 (扫码)
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            {/* 隐藏的截图专用 DOM (固定尺寸 600x400，确保下载样式完美) */}
+            <div style={{ position: 'absolute', top: -9999, left: -9999 }}>
+              <div id="poster-canvas" className="w-[600px] h-[400px] bg-white relative flex flex-col overflow-hidden border">
+                 {/* 图片区域 (240px) */}
+                 <div className="h-[240px] w-full bg-zinc-100 relative overflow-hidden flex items-center justify-center">
+                    {link.share?.image ? (
+                      <img src={link.share.image} className="w-full h-full object-cover" crossOrigin="anonymous" />
+                    ) : (
+                      <div className="text-zinc-300 flex flex-col items-center">
+                        <Globe className="h-16 w-16" />
+                      </div>
+                    )}
+                 </div>
+                 {/* 内容区域 (160px) */}
+                 <div className="flex-1 p-6 flex flex-row items-end justify-between bg-white">
+                    <div className="flex-1 pr-6 flex flex-col h-full justify-center">
+                       <h3 className="text-xl font-bold text-black line-clamp-2 leading-tight mb-2">
+                         {link.share?.title || '未设置分享标题'}
+                       </h3>
+                       <p className="text-sm text-zinc-500 line-clamp-2 leading-snug">
+                         {link.share?.desc || '未设置描述信息...'}
+                       </p>
+                       <div className="flex items-center gap-2 mt-auto pt-3">
+                          <img 
+                            src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`} 
+                            className="w-4 h-4 rounded-sm"
+                            crossOrigin="anonymous"
+                          />
+                          <span className="text-xs text-zinc-400 uppercase font-bold tracking-wide">
+                            {new URL(link.originalUrl).hostname}
+                          </span>
+                       </div>
+                    </div>
+                    {/* 二维码 */}
+                    <div className="bg-white p-2 border border-zinc-100 rounded-xl shadow-sm shrink-0">
+                       <QRCode
+                          value={link.shortUrl}
+                          size={96}
+                          level="Q"
+                          bgColor="#ffffff"
+                          fgColor="#000000"
+                       />
+                    </div>
+                 </div>
+              </div>
             </div>
+
+            <Button variant="default" className="w-full" onClick={handleDownloadCard}>
+              <Download className="mr-2 h-4 w-4" /> 下载卡片
+            </Button>
           </div>
         </div>
       </Card>
