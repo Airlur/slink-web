@@ -1,9 +1,13 @@
-// src/pages/LinkDetailsPage.tsx
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Copy, Download, Edit, Loader2 } from 'lucide-react';
-import QRCode from 'react-qr-code'; // 假设已安装 react-qr-code
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { 
+  Copy, Download, Edit, Loader2, ExternalLink, Calendar, 
+  Clock, MousePointerClick, Trash2, Globe, Shield, Tag, Share2
+} from 'lucide-react';
+import QRCode from 'react-qr-code';
 import { toast } from 'sonner';
 import {
   ResponsiveContainer,
@@ -23,12 +27,21 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useState, useEffect } from 'react';
 import { CreateEditLinkDialog } from '@/components/CreateEditLinkDialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import http from '@/lib/http';
 import type { ApiResponse, Shortlink, StatsTrendResponse, StatsLogsResponse, AccessLog } from '@/types/api';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#AF19FF'];
 
-// Recharts 自定义 Tooltip
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
@@ -43,10 +56,13 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 
 export function LinkDetailsPage() {
   const { shortCode } = useParams<{ shortCode: string }>();
+  const navigate = useNavigate();
   const [link, setLink] = useState<Shortlink | null>(null);
   const [loading, setLoading] = useState(true);
   const [trendData, setTrendData] = useState<any[]>([]);
   const [logs, setLogs] = useState<AccessLog[]>([]);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   // 占位数据 (等待后端实现相关统计接口)
   const [geoData, setGeoData] = useState([
@@ -55,7 +71,6 @@ export function LinkDetailsPage() {
   const [deviceData, setDeviceData] = useState([
     { name: '暂无数据', value: 0 },
   ]);
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!shortCode) return;
@@ -63,32 +78,24 @@ export function LinkDetailsPage() {
     const fetchData = async () => {
       setLoading(true);
       try {
-        // 1. 获取链接基础详情
         const linkRes = await http.get<ApiResponse<Shortlink>>(`/shortlinks/${shortCode}`);
         if (linkRes.data.code === 200) {
           setLink(linkRes.data.data);
         }
 
-        // 2. 获取趋势数据
         try {
-          // 假设后端接口支持 query 参数
           const trendRes = await http.get<ApiResponse<StatsTrendResponse>>(`/shortlinks/${shortCode}/stats/trend?granularity=day`);
           if (trendRes.data.code === 200 && trendRes.data.data?.trend) {
              setTrendData(trendRes.data.data.trend.map(t => ({ name: t.time, clicks: t.count })));
           }
         } catch (e) { console.warn('获取趋势失败或接口未就绪', e); }
 
-        // 3. 获取访问日志
         try {
           const logsRes = await http.get<ApiResponse<StatsLogsResponse>>(`/shortlinks/${shortCode}/stats/logs?page=1&page_size=50`);
           if (logsRes.data.code === 200 && logsRes.data.data?.data) {
             setLogs(logsRes.data.data.data);
           }
         } catch (e) { console.warn('获取日志失败或接口未就绪', e); }
-
-        // TODO: 获取地理分布和设备分布 (接口待确认)
-        // const geoRes = await http.get(...)
-        // const deviceRes = await http.get(...)
 
       } catch (error) {
         console.error('加载详情失败:', error);
@@ -134,6 +141,19 @@ export function LinkDetailsPage() {
     }
   };
 
+  const handleDelete = async () => {
+    if (!shortCode) return;
+    try {
+      await http.delete(`/shortlinks/${shortCode}`);
+      toast.success('删除成功');
+      navigate('/links');
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || '删除失败');
+    } finally {
+      setDeleteConfirmOpen(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex h-[50vh] items-center justify-center">
@@ -148,61 +168,132 @@ export function LinkDetailsPage() {
 
   return (
     <div className="space-y-6">
-      {/* 头部信息 */}
-      <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-        <CardContent className="flex flex-col gap-6 p-6 lg:flex-row lg:items-center lg:justify-between">
-          {/* 左侧: 二维码 */}
-          <div className="flex flex-col items-center gap-2 lg:w-1/4">
-            <div className="rounded-lg border p-2 bg-white">
-              <QRCode
-                id="qrcode-svg"
-                value={link.shortUrl}
-                size={128}
-                level="H"
-                bgColor="#ffffff"
-                fgColor="#000000"
-              />
-            </div>
-            <Button variant="outline" size="sm" onClick={downloadQRCode}>
-              <Download className="mr-2 h-4 w-4" /> 下载二维码
-            </Button>
-          </div>
-
-          {/* 中间: 短链接信息 */}
-          <div className="flex-1 space-y-2 text-center lg:text-left lg:w-1/2">
-            <h2 className="text-4xl font-bold text-primary lg:text-5xl">{link.shortUrl.split('/').pop()}</h2>
-            <p className="truncate text-lg text-muted-foreground">{link.originalUrl}</p>
-            <div className="flex items-center justify-center gap-2 lg:justify-start">
-              <Button size="sm" onClick={() => handleCopy(link.shortUrl)}>
-                <Copy className="mr-2 h-4 w-4" /> 复制短链接
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setIsEditDialogOpen(true)}>
-                <Edit className="mr-2 h-4 w-4" /> 编辑
-              </Button>
-            </div>
-          </div>
-
-          {/* 右侧: OG 卡片预览 */}
-          <div className="lg:w-1/4">
-            <Card className="overflow-hidden rounded-lg border-zinc-200/50 dark:border-zinc-800/50">
-              <CardHeader className="p-3 pb-0">
-                <CardDescription className="text-center text-xs">社交分享预览</CardDescription>
-              </CardHeader>
-              <CardContent className="p-0">
-                {link.share?.image ? (
-                  <img src={link.share.image} alt="OG Image" className="aspect-video w-full object-cover" />
-                ) : (
-                   <div className="aspect-video w-full bg-zinc-100 flex items-center justify-center text-muted-foreground text-xs">暂无预览图</div>
-                )}
-                <div className="p-3">
-                  <p className="line-clamp-1 text-sm font-semibold">{link.share?.title || '未设置标题'}</p>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">{link.share?.desc || '未设置描述'}</p>
-                  <p className="text-xs text-muted-foreground">{new URL(link.originalUrl).hostname}</p>
+      {/* 头部信息卡片 */}
+      <Card className="overflow-hidden rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
+        <div className="flex flex-col lg:flex-row">
+          {/* 左侧：主要信息 */}
+          <div className="flex-1 p-6 space-y-6">
+            {/* 1. 标题与操作栏 */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                  <Globe className="h-5 w-5" />
                 </div>
-              </CardContent>
-            </Card>
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight">{link.shortUrl.split('/').pop()}</h1>
+                  <div className="flex items-center gap-2 mt-1">
+                    {link.status === 1 ? (
+                      <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50">有效</Badge>
+                    ) : (
+                      <Badge variant="destructive">失效</Badge>
+                    )}
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Shield className="h-3 w-3" /> 公开访问
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => window.open(link.shortUrl, '_blank')}>
+                  <ExternalLink className="mr-2 h-4 w-4" /> 访问
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => handleCopy(link.shortUrl)}>
+                  <Copy className="mr-2 h-4 w-4" /> 复制
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setIsEditDialogOpen(true)}>
+                  <Edit className="mr-2 h-4 w-4" /> 编辑
+                </Button>
+                <Button variant="outline" size="sm" className="text-destructive hover:bg-destructive/10" onClick={() => setDeleteConfirmOpen(true)}>
+                  <Trash2 className="mr-2 h-4 w-4" /> 删除
+                </Button>
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* 2. 原始链接 */}
+            <div>
+              <h3 className="text-sm font-medium text-muted-foreground mb-1">原始链接</h3>
+              <div className="flex items-center gap-2 bg-muted/50 p-3 rounded-md group">
+                <p className="text-sm truncate flex-1 font-mono">{link.originalUrl}</p>
+                <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleCopy(link.originalUrl)}>
+                  <Copy className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+
+            {/* 3. 详细元数据 Grid */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground flex items-center gap-1"><Calendar className="h-3 w-3" /> 创建时间</p>
+                <p className="text-sm font-medium">
+                  {link.createdAt || link.created_at ? new Date(link.createdAt || link.created_at!).toLocaleDateString() : '-'}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> 过期时间</p>
+                <p className={`text-sm font-medium ${link.expireAt && new Date(link.expireAt) < new Date() ? "text-red-500" : ""}`}>
+                  {link.expireAt ? new Date(link.expireAt).toLocaleDateString() : '永久有效'}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground flex items-center gap-1"><MousePointerClick className="h-3 w-3" /> 总点击数</p>
+                <p className="text-sm font-medium">{link.clickCount || 0}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground flex items-center gap-1"><Tag className="h-3 w-3" /> 标签</p>
+                <div className="flex flex-wrap gap-1">
+                  {link.tags && link.tags.length > 0 ? (
+                    link.tags.map(tag => <Badge key={tag} variant="secondary" className="text-[10px] px-1 h-5">{tag}</Badge>)
+                  ) : (
+                    <span className="text-sm text-muted-foreground">-</span>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
-        </CardContent>
+
+          {/* 右侧/下方：二维码与预览 (Desktop时在右侧，Mobile在下方) */}
+          <div className="lg:w-80 border-t lg:border-t-0 lg:border-l bg-zinc-50/50 dark:bg-zinc-900/50 p-6 flex flex-col gap-6">
+            {/* 二维码 */}
+            <div className="flex flex-col items-center gap-3">
+              <div className="bg-white p-2 rounded-lg border shadow-sm">
+                <QRCode
+                  id="qrcode-svg"
+                  value={link.shortUrl}
+                  size={140}
+                  level="M"
+                  bgColor="#ffffff"
+                  fgColor="#000000"
+                />
+              </div>
+              <Button variant="outline" size="sm" className="w-full" onClick={downloadQRCode}>
+                <Download className="mr-2 h-4 w-4" /> 下载二维码
+              </Button>
+            </div>
+
+            {/* OG Preview */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                <Share2 className="h-3 w-3" /> 社交分享预览
+              </h3>
+              <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
+                {link.share?.image ? (
+                  <img src={link.share.image} alt="OG" className="w-full aspect-[1.91/1] object-cover" />
+                ) : (
+                  <div className="w-full aspect-[1.91/1] bg-muted flex items-center justify-center text-muted-foreground text-xs">
+                    无预览图
+                  </div>
+                )}
+                <div className="p-3 space-y-1">
+                  <p className="text-xs font-semibold line-clamp-1">{link.share?.title || '未设置标题'}</p>
+                  <p className="text-[10px] text-muted-foreground line-clamp-2">{link.share?.desc || '未设置描述信息...'}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase mt-1">{new URL(link.originalUrl).hostname}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </Card>
 
       {/* 可视化图表 */}
@@ -337,6 +428,23 @@ export function LinkDetailsPage() {
            window.location.reload(); 
         }}
       />
+
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除？</AlertDialogTitle>
+            <AlertDialogDescription>
+              此操作将永久删除该短链接 "{link.shortCode}" 及其所有统计数据。此操作不可撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              确认删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
