@@ -9,7 +9,7 @@ interface AuthState {
   isAuthenticated: boolean;
   setTokens: (accessToken: string, refreshToken: string) => void;
   setUser: (user: User) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   initializeAuth: () => void; // 用于在应用加载时检查本地存储
 }
 
@@ -30,11 +30,19 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ user });
   },
 
-  logout: () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    set({ accessToken: null, refreshToken: null, user: null, isAuthenticated: false });
+  logout: async () => {
+    try {
+      // 动态导入以避免潜在的循环依赖
+      const http = (await import('@/lib/http')).default;
+      await http.post('/users/logout');
+    } catch (error) {
+      console.warn('后端登出失败或网络错误', error);
+    } finally {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+      set({ accessToken: null, refreshToken: null, user: null, isAuthenticated: false });
+    }
   },
 
   initializeAuth: () => {
