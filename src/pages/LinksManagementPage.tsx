@@ -316,7 +316,7 @@ export function LinksManagementPage() {
             <Card key={link.shortCode} className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
               <CardContent className="flex items-center space-x-4 p-2">
                 <img
-                  src={link.share?.image || `https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`}
+                  src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`}
                   alt="Favicon"
                   className="h-8 w-8 rounded-full bg-zinc-100 object-cover shrink-0"
                   onError={(e) => {

@@ -42,7 +42,8 @@ export interface User {
   nickname: string;
   avatar: string;
   email: string;
-  role: number; // 例如：1 代表普通用户，0 代表管理员
+  phone: string;
+  role: number; // 例如：1 代表普通用户，2 代表管理员
   status: number; // 例如：1 代表激活
   createdAt?: string;
   updatedAt?: string;

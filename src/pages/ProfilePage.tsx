@@ -55,7 +55,7 @@ export function ProfilePage() {
               <div className="space-y-0.5">
                 <p className="text-sm font-medium">角色权限</p>
                 <p className="text-sm text-muted-foreground">
-                  {user.role === 0 ? '管理员' : '普通用户'}
+                  {user.role === 2 ? '管理员' : '普通用户'}
                 </p>
               </div>
             </div>
