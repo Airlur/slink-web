@@ -47,10 +47,10 @@ export function LinksManagementPage() {
   useEffect(() => {
     const fetchTags = async () => {
       try {
-        // Mock tags if API fails or for demo
-        // const res = await http.get<ApiResponse<{ tags: string[] }>>('/tags');
-        // if (res.data.code === 200) setAvailableTags(res.data.data.tags);
-        setAvailableTags(['技术', '推广', '活动', '社媒', '简历']); // Placeholder
+        const res = await http.get<ApiResponse<{ tags: string[] }>>('/tags');
+        if (res.data.code === 200) {
+           setAvailableTags(res.data.data.tags);
+        }
       } catch (e) {
         console.warn('Failed to fetch tags', e);
       }
@@ -179,8 +179,8 @@ export function LinksManagementPage() {
     switch (sortOption) {
       case 'created_at_desc': return '创建时间 (最新)';
       case 'created_at_asc': return '创建时间 (最早)';
-      case 'click_count_desc': return '点击量 (最高)';
-      case 'click_count_asc': return '点击量 (最低)';
+      case 'clicks_desc': return '点击量 (最高)';
+      case 'clicks_asc': return '点击量 (最低)';
       default: return '排序';
     }
   };
@@ -256,10 +256,10 @@ export function LinksManagementPage() {
                 创建时间 (最早)
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setSortOption('click_count_desc')}>
+              <DropdownMenuItem onClick={() => setSortOption('clicks_desc')}>
                 点击量 (最高)
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSortOption('click_count_asc')}>
+              <DropdownMenuItem onClick={() => setSortOption('clicks_asc')}>
                 点击量 (最低)
               </DropdownMenuItem>
             </DropdownMenuContent>
