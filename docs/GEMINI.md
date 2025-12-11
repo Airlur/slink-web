@@ -14,13 +14,12 @@
 *   **图标:** Lucide React (强制: `stroke-width={1.5}`).
 *   **状态管理:**
     *   服务端状态: TanStack Query (v5).
-    *   客户端状态: Zustand.
+    *   客户端状态: Zustand (auth, ui).
 *   **路由:** React Router v6.
 *   **表单:** React Hook Form + Zod.
 *   **图表:** Recharts (高度定制，无默认网格/样式).
 *   **HTTP:** Axios (已配置拦截器与 Token 刷新).
-*   **动画:** Framer Motion.
-*   **通知:** Sonner.
+*   **其他:** html2canvas (用于生成分享海报).
 *   **环境:** 
     *   开发服务器代理: `/api/v1` -> `http://localhost:8080` (解决跨域).
     *   Strict Mode: 已关闭 (避免重复请求).
@@ -43,7 +42,7 @@
 *   **`src/lib`**: 工具库 (`http.ts` 封装 Axios, `utils.ts`).
 *   **`src/types`**: TypeScript 定义 (核心文件 `api.ts`).
 *   **`src/pages`**: 页面级组件 (Dashboard, Links, Details, Auth, etc.).
-*   **`src/store`**: Zustand 状态 (auth.ts).
+*   **`src/store`**: Zustand 状态 (auth.ts, ui.ts).
 
 ## 5. API 概览 (后端: Go)
 *   **Base URL:** `/api/v1` (通过 Vite Proxy 转发到 localhost:8080).
@@ -57,24 +56,24 @@
 ### ✅ 已完成功能
 *   **认证:** 登录、注册、退出登录 (含后端调用)、Token 自动刷新。
 *   **布局:** 响应式 Dashboard 布局 (Sidebar + Header + Scrollable Main)、Auth 布局。
-*   **概览页 (Dashboard):** 统计卡片 (部分 Mock)、最近链接 (Grid 布局, limit=4)。
-*   **链接管理 (Links):** 分页列表、搜索、标签筛选 (真实接口)、高级排序 (按时间/点击量)、删除。
-*   **链接详情 (Details):** 基础信息、二维码下载、趋势图表、访问日志、编辑弹窗。
-*   **用户设置:** 个人资料修改、密码修改。
+*   **概览页 (Dashboard):** 统计卡片 (待接入聚合接口)、最近链接 (Grid 布局, limit=4)。
+*   **链接管理 (Links):** 分页列表 (Grid 8条/页)、搜索、标签筛选、高级排序 (最新/最早/最高/最低)、状态 Badge、二维码下载。
+*   **链接详情 (Details):** 
+    *   基础信息：创建/过期时间、点击数、标签。
+    *   **分享海报**: 自动生成包含 Favicon、标题、描述、二维码的高清海报下载 (基于 html2canvas)。
+    *   **统计图表**: 流量趋势 (AreaChart)、地理分布 (List)、设备分布 (PieChart)。
+    *   **访问日志**: 完整字段表格展示 (IP/UA/Device/OS/Browser/Geo/Channel/Time)，支持分页。
+    *   **编辑弹窗**: 修改短链信息、有效期、标签 (UI预留)。
+*   **用户设置:** 个人资料修改 (昵称)、密码修改 (成功后自动登出)。
 
 ### ⏳ 待开发/待完善功能
-1.  **统计图表完善 (LinkDetailsPage)**:
-    *   去除 Mock 数据，对接真实接口。
-    *   实现：来源分析、地理分布、设备分布。
-2.  **短链接高级操作**:
-    *   **编辑弹窗**: 完善表单，支持有效期修改、状态切换、自定义短码。
-    *   **标签管理**: 在创建/编辑时支持添加/移除标签。
-3.  **分享模块 (Share/OG)**:
-    *   前端配置界面：允许用户自定义分享标题、描述、图片。
-    *   需在“退出登录”功能完成后开发。
-4.  **忘记密码流程**:
+1.  **忘记密码流程**:
     *   页面开发：发送验证码 -> 验证 -> 重置密码 (三步走)。
-5.  **AI 分析功能 (新需求)**:
+2.  **短链接高级操作**:
+    *   **标签管理**: 在创建/编辑时支持添加/移除标签 (接口需后端支持 `POST /shortlinks` 带 `tags`)。
+3.  **分享配置 (Share/OG)**:
+    *   前端配置界面已就绪 (`CreateEditLinkDialog` Tabs)，待用户使用。
+4.  **AI 分析功能 (新需求)**:
     *   设置页：配置 API Key 和 模型。
     *   详情页：调用后端 AI 接口分析统计数据，给出建议。
 
@@ -89,15 +88,12 @@
 
 ## 8. 后端接口需求清单 (需用户开发)
 *   **统计模块**:
-    *   `GET /stats/user/overview`: 用户级聚合统计 (总点击、今日点击等)。
-    *   `GET /shortlinks/{code}/stats/overview`: 单链概览 (目前详情页缺这个)。
-    *   `GET /shortlinks/{code}/stats/sources`: 来源分析。
-    *   `GET /shortlinks/{code}/stats/geo`: 地理分布 (省/市)。
-    *   `GET /shortlinks/{code}/stats/devices`: 设备分布 (OS/Browser)。
+    *   `GET /stats/user/overview`: 用户级聚合统计。
+        *   响应: `{"totalLinks": int, "totalClicks": int, "clicksToday": int}`
 *   **AI 模块**:
     *   `POST /ai/analyze`: 接收统计数据或短链接 ID，返回分析建议。
 *   **其他**:
-    *   `POST /shortlinks` 需要支持 `tags` 字段（以便在创建时直接打标签）。
+    *   `POST /shortlinks` 需要支持 `tags` 字段。
 
 ---
 **最后更新日期:** 2025年12月11日
