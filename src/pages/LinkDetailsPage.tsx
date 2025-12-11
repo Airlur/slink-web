@@ -63,7 +63,7 @@ export function LinkDetailsPage() {
       try {
         // 1. 获取链接基础详情
         const linkRes = await http.get<ApiResponse<Shortlink>>(`/shortlinks/${shortCode}`);
-        if (linkRes.data.code === 0) {
+        if (linkRes.data.code === 200) {
           setLink(linkRes.data.data);
         }
 
@@ -71,7 +71,7 @@ export function LinkDetailsPage() {
         try {
           // 假设后端接口支持 query 参数
           const trendRes = await http.get<ApiResponse<StatsTrendResponse>>(`/shortlinks/${shortCode}/stats/trend?granularity=day`);
-          if (trendRes.data.code === 0 && trendRes.data.data?.trend) {
+          if (trendRes.data.code === 200 && trendRes.data.data?.trend) {
              setTrendData(trendRes.data.data.trend.map(t => ({ name: t.time, clicks: t.count })));
           }
         } catch (e) { console.warn('获取趋势失败或接口未就绪', e); }
@@ -79,7 +79,7 @@ export function LinkDetailsPage() {
         // 3. 获取访问日志
         try {
           const logsRes = await http.get<ApiResponse<StatsLogsResponse>>(`/shortlinks/${shortCode}/stats/logs?page=1&page_size=50`);
-          if (logsRes.data.code === 0 && logsRes.data.data?.data) {
+          if (logsRes.data.code === 200 && logsRes.data.data?.data) {
             setLogs(logsRes.data.data.data);
           }
         } catch (e) { console.warn('获取日志失败或接口未就绪', e); }

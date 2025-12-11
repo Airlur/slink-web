@@ -123,7 +123,10 @@ export interface Shortlink {
   status: number; // 0 代表失效，1 代表有效
   clickCount?: number;
   tags?: string[];
-  createdAt?: string;
+  createdAt?: string; // 保留驼峰，兼容前端逻辑
+  created_at?: string; // 新增下划线，匹配后端返回
+  updatedAt?: string;
+  updated_at?: string;
   share?: ShareInfo;
 }
 
