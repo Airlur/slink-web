@@ -170,35 +170,50 @@ export interface RemoveTagRequest {
 }
 
 // --- 统计模块 ---
-export interface StatsOverview {
+
+// 1. 用户聚合概览 (Dashboard 顶部卡片)
+// GET /shortlinks/stats/user/overview
+export interface StatsUserOverviewResponse {
+  totalLinks: number;
   totalClicks: number;
-  todayClicks: number;
-  topRegions: string[]; // 示例，实际结构可能更详细
-  // ... 其他概览统计
+  clicksToday: number;
+  growthRate?: number; // 较昨日增长率 (可选)
 }
 
-export type TrendGranularity = 'day' | 'hour';
-export interface TrendDataPoint {
-  time: string; // ISO 日期字符串或特定格式
-  count: number;
-}
-export interface StatsTrendResponse {
+// 2. 用户聚合趋势 (Dashboard 主图表)
+// GET /shortlinks/stats/user/trend
+export interface StatsUserTrendResponse {
   trend: TrendDataPoint[];
 }
 
-export interface StatsSourceData {
-  source: string;
-  count: number;
-}
-export interface StatsSourcesResponse {
-  sources: StatsSourceData[];
+// 通用趋势数据点
+export type TrendGranularity = 'day' | 'hour';
+export interface TrendDataPoint {
+  date?: string; // 兼容后端可能返回 date
+  time?: string; // 兼容后端可能返回 time
+  count?: number; // 兼容后端可能返回 count
+  clicks?: number; // 兼容后端可能返回 clicks
+  value?: number; // 兼容后端可能返回 value
 }
 
+// 3. 单链趋势
+// GET /shortlinks/{code}/stats/trend
+export type StatsShortlinkTrendResponse = TrendDataPoint[];
+
+// 4. 来源分析
+// GET /shortlinks/{code}/stats/sources
+export interface StatsSourceData {
+  name: string;
+  value: number;
+}
+export type StatsSourcesResponse = StatsSourceData[];
+
+// 5. 访问日志
+// GET /shortlinks/{code}/stats/logs
+// 注意：Logs 接口通常带有分页，保留对象结构
 export interface AccessLog {
   id?: number;
   ID?: number;
-  shortCode?: string;
-  ShortCode?: string;
   ip?: string;
   IP?: string;
   userAgent?: string;
@@ -223,23 +238,23 @@ export interface StatsLogsResponse {
   pagination: Pagination;
 }
 
-export interface GeoDistributionData {
-  name: string; // 省份或城市名称
-  count: number;
+// 6. 地理分布 (省份/城市)
+// GET /shortlinks/{code}/stats/provinces
+// GET /shortlinks/{code}/stats/cities
+export interface GeoData {
+  name: string;
+  value: number;
 }
+export type StatsGeoResponse = GeoData[];
 
-export interface StatsGeoDistributionResponse {
-  data: GeoDistributionData[];
-}
-
+// 7. 设备/环境分布
+// GET /shortlinks/{code}/stats/devices?dimension=os|browser|device_type
 export type DeviceDimension = 'os' | 'browser' | 'device_type';
-export interface DeviceDistributionData {
-  type: string; // 操作系统、浏览器或设备类型名称
-  count: number;
+export interface DeviceData {
+  name: string;
+  value: number;
 }
-export interface StatsDeviceDistributionResponse {
-  data: DeviceDistributionData[];
-}
+export type StatsDeviceResponse = DeviceData[];
 
 // --- 分享模块 ---
 export interface ShareInfo {

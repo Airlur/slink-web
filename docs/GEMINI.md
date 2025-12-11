@@ -56,26 +56,27 @@
 ### ✅ 已完成功能
 *   **认证:** 登录、注册、退出登录 (含后端调用)、Token 自动刷新。
 *   **布局:** 响应式 Dashboard 布局 (Sidebar + Header + Scrollable Main)、Auth 布局。
-*   **概览页 (Dashboard):** 统计卡片 (待接入聚合接口)、最近链接 (Grid 布局, limit=4)。
-*   **链接管理 (Links):** 分页列表 (Grid 8条/页)、搜索、标签筛选、高级排序 (最新/最早/最高/最低)、状态 Badge、二维码下载。
+*   **概览页 (Dashboard):** 
+    *   统计卡片: 接入 `/shortlinks/my` 获取最近链接。
+    *   **待接入**: 聚合统计 (`/shortlinks/stats/user/overview`)、流量趋势 (`/shortlinks/stats/user/trend`)。
+*   **链接管理 (Links):** 分页列表 (Grid 10条/页)、搜索、标签筛选、高级排序、状态 Badge、二维码下载。
 *   **链接详情 (Details):** 
     *   基础信息：创建/过期时间、点击数、标签。
-    *   **分享海报**: 自动生成包含 Favicon、标题、描述、二维码的高清海报下载 (基于 html2canvas)。
-    *   **统计图表**: 流量趋势 (AreaChart)、地理分布 (List)、设备分布 (PieChart)。
-    *   **访问日志**: 完整字段表格展示 (IP/UA/Device/OS/Browser/Geo/Channel/Time)，支持分页。
-    *   **编辑弹窗**: 修改短链信息、有效期、标签 (UI预留)。
-*   **用户设置:** 个人资料修改 (昵称)、密码修改 (成功后自动登出)。
+    *   **分享海报**: html2canvas 生成。
+    *   **统计图表 (开发中)**: 
+        *   流量趋势 (`/trend`): 已尝试接入，需确认字段。
+        *   地理/设备/来源: 待接入拆分后的新接口 (`/provinces`, `/cities`, `/devices`, `/sources`)。
+    *   **访问日志**: 完整字段表格展示，支持分页。
+    *   **编辑弹窗**: 修改短链信息。
+*   **用户设置:** 个人资料修改、密码修改。
 
 ### ⏳ 待开发/待完善功能
-1.  **忘记密码流程**:
-    *   页面开发：发送验证码 -> 验证 -> 重置密码 (三步走)。
-2.  **短链接高级操作**:
-    *   **标签管理**: 在创建/编辑时支持添加/移除标签 (接口需后端支持 `POST /shortlinks` 带 `tags`)。
-3.  **分享配置 (Share/OG)**:
-    *   前端配置界面已就绪 (`CreateEditLinkDialog` Tabs)，待用户使用。
-4.  **AI 分析功能 (新需求)**:
-    *   设置页：配置 API Key 和 模型。
-    *   详情页：调用后端 AI 接口分析统计数据，给出建议。
+1.  **Dashboard 统计对接**: 实现聚合数据和趋势图的真实展示。
+2.  **详情页统计深度对接**: 
+    *   地图分布 (Provinces/Cities)。
+    *   设备环形图 (Devices)。
+    *   来源分析 (Sources)。
+3.  **忘记密码流程**: 验证码 -> 重置。
 
 ## 7. 开发规范与约束
 *   **Git 提交信息**: **必须使用中文**。格式: `type(scope): description`.
@@ -86,14 +87,17 @@
     *   优先使用 `src/types/api.ts` 定义的类型。
     *   遇到不确定的接口，先反馈，**不要 Mock** (除非用于 UI 占位并明确标注)。
 
-## 8. 后端接口需求清单 (需用户开发)
-*   **统计模块**:
-    *   `GET /stats/user/overview`: 用户级聚合统计。
-        *   响应: `{"totalLinks": int, "totalClicks": int, "clicksToday": int}`
-*   **AI 模块**:
-    *   `POST /ai/analyze`: 接收统计数据或短链接 ID，返回分析建议。
-*   **其他**:
-    *   `POST /shortlinks` 需要支持 `tags` 字段。
+## 8. 后端接口需求清单 & 确认
+*   **用户聚合统计**:
+    *   `GET /shortlinks/stats/user/overview`: `{ totalLinks, totalClicks, clicksToday }` (已确认)。
+    *   `GET /shortlinks/stats/user/trend`: 需后端实现 (建议参数: `granularity=day`, 响应: `{ trend: [{time, count}] }`)。
+*   **单链统计 (详情页)**:
+    *   `GET /shortlinks/{code}/stats/overview`: 概览 (Total, Today)。
+    *   `GET /shortlinks/{code}/stats/trend`: 趋势。
+    *   `GET /shortlinks/{code}/stats/provinces`: 省份分布。
+    *   `GET /shortlinks/{code}/stats/cities`: 城市分布 (可选参数 `?province=xxx`)。
+    *   `GET /shortlinks/{code}/stats/devices`: 设备分布 (需确认是否含 OS/Browser)。
+    *   `GET /shortlinks/{code}/stats/sources` (推测): 来源分析。
 
 ---
 **最后更新日期:** 2025年12月11日

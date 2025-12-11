@@ -3,20 +3,12 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ChevronDown, ArrowUpRight, ArrowDownRight, Copy } from 'lucide-react';
-import { ResponsiveContainer, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { ChevronDown, ArrowUpRight, Copy, MousePointerClick, Link as LinkIcon, Calendar } from 'lucide-react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import http from '@/lib/http';
-import type { ApiResponse, Shortlink } from '@/types/api';
-
-// 临时定义仪表盘统计数据的接口（等待后端提供聚合接口）
-interface DashboardMetrics {
-  totalLinks: number;
-  totalClicks: number;
-  todayClicks: number;
-  recentLinks: Shortlink[];
-}
+import type { ApiResponse, Shortlink, StatsUserOverviewResponse, StatsUserTrendResponse, TrendDataPoint } from '@/types/api';
 
 // Recharts 自定义 Tooltip 组件
 const CustomTooltip = ({ active, payload, label }: any) => {
@@ -34,60 +26,69 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export function DashboardPage() {
   const [timeRange, setTimeRange] = useState('30d');
   const [loading, setLoading] = useState(true);
-  const [metrics, setMetrics] = useState<DashboardMetrics>({
+  
+  // 状态数据
+  const [overview, setOverview] = useState<StatsUserOverviewResponse>({
     totalLinks: 0,
     totalClicks: 0,
-    todayClicks: 0,
-    recentLinks: [],
+    clicksToday: 0,
+    growthRate: 0,
   });
+  const [recentLinks, setRecentLinks] = useState<Shortlink[]>([]);
+  const [trendData, setTrendData] = useState<TrendDataPoint[]>([]);
 
   // 获取仪表盘数据
   useEffect(() => {
     const fetchDashboardData = async () => {
       setLoading(true);
       try {
-        // 1. 获取最近的短链接 (用于快捷入口和计算总数)
-        // 注意：这里假设 /shortlinks/my 接口存在并支持分页
-        const linksRes = await http.get<ApiResponse<{ data: Shortlink[], pagination: { total: number } }>>('/shortlinks/my?page=1&limit=4&sort_by=created_at_desc');
-        
-        if (linksRes.data.code === 200 && linksRes.data.data) {
-          const responseData = linksRes.data.data;
-          // 适配 data.data 是数组的情况
-          const recentLinksList = Array.isArray(responseData.data) ? responseData.data : [];
-          const totalCount = responseData.pagination ? responseData.pagination.total : 0;
+        // 并行发起请求
+        const [overviewRes, trendRes, linksRes] = await Promise.allSettled([
+          http.get<ApiResponse<StatsUserOverviewResponse>>('/shortlinks/stats/user/overview'),
+          http.get<ApiResponse<StatsUserTrendResponse>>(`/shortlinks/stats/user/trend?granularity=day&range=${timeRange}`),
+          http.get<ApiResponse<{ data: Shortlink[], pagination: { total: number } }>>('/shortlinks/my?page=1&limit=4&sort_by=created_at_desc')
+        ]);
 
-          setMetrics(prev => ({
-            ...prev,
-            totalLinks: totalCount,
-            recentLinks: recentLinksList,
-          }));
+        // 1. 处理概览数据
+        if (overviewRes.status === 'fulfilled' && overviewRes.value.data.code === 200) {
+          setOverview(overviewRes.value.data.data);
         }
 
-        // 2. 获取聚合统计数据 (点击量等)
-        // 注意：目前 API 文档未提供用户级聚合统计接口 (GET /stats/user/overview)，
-        // 此处仅为演示代码结构，实际需后端支持。暂不发起请求以免报错。
-        // const statsRes = await http.get('/stats/user/overview'); 
+        // 2. 处理趋势数据
+        if (trendRes.status === 'fulfilled' && trendRes.value.data.code === 200) {
+          const rawTrend = trendRes.value.data.data?.trend || [];
+          // 统一映射字段，适配后端可能的返回
+          const formattedTrend = rawTrend.map((item: any) => ({
+             time: item.date || item.time,
+             value: item.clicks || item.count || item.value || 0
+          }));
+          setTrendData(formattedTrend);
+        }
+
+        // 3. 处理最近链接
+        if (linksRes.status === 'fulfilled' && linksRes.value.data.code === 200) {
+          const responseData = linksRes.value.data.data;
+          setRecentLinks(Array.isArray(responseData.data) ? responseData.data : []);
+          // 如果 overview 接口失败，可以兜底使用列表的分页总数（可选）
+          if (overviewRes.status === 'rejected') {
+             setOverview(prev => ({ ...prev, totalLinks: responseData.pagination?.total || 0 }));
+          }
+        }
         
       } catch (error) {
-        console.error('获取仪表盘数据失败:', error);
-        // 不在这里弹出 toast 以免打扰用户，静默失败或显示空状态
+        console.error('获取仪表盘数据异常:', error);
       } finally {
         setLoading(false);
       }
     };
 
     fetchDashboardData();
-  }, []);
+  }, [timeRange]); // 当时间范围变化时重新获取趋势
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
     toast.success('已复制到剪贴板！');
   };
-
-  // 模拟的趋势数据 (等待后端接口)
-  const trendData = [
-    { name: '1日', visits: 0 }, { name: '2日', visits: 0 }, { name: '3日', visits: 0 },
-  ];
 
   return (
     <div className="space-y-6">
@@ -96,10 +97,10 @@ export function DashboardPage() {
         <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">总链接数</CardTitle>
-            <ArrowUpRight className="h-4 w-4 text-green-500" />
+            <LinkIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{loading ? '-' : metrics.totalLinks}</div>
+            <div className="text-2xl font-bold">{loading ? '-' : overview.totalLinks}</div>
             <p className="text-xs text-muted-foreground">当前生效的链接</p>
           </CardContent>
         </Card>
@@ -107,23 +108,26 @@ export function DashboardPage() {
         <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">今日点击</CardTitle>
-             {/* 暂无数据 */}
-             <div className="h-4 w-4" />
+            <ArrowUpRight className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">-</div>
-            <p className="text-xs text-muted-foreground">需接入聚合统计接口</p>
+            <div className="text-2xl font-bold">{loading ? '-' : overview.clicksToday}</div>
+             {overview.growthRate !== undefined && overview.growthRate !== 0 && (
+               <p className={`text-xs ${overview.growthRate > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                 {overview.growthRate > 0 ? '+' : ''}{overview.growthRate}% 较昨日
+               </p>
+             )}
           </CardContent>
         </Card>
 
         <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">总点击数</CardTitle>
-            <div className="h-4 w-4" />
+            <MousePointerClick className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-             <div className="text-2xl font-bold">-</div>
-             <p className="text-xs text-muted-foreground">需接入聚合统计接口</p>
+             <div className="text-2xl font-bold">{loading ? '-' : overview.totalClicks}</div>
+             <p className="text-xs text-muted-foreground">所有链接累计点击</p>
           </CardContent>
         </Card>
       </div>
@@ -131,7 +135,7 @@ export function DashboardPage() {
       {/* 流量趋势概览图表 */}
       <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-lg">近30天流量趋势 (暂无数据)</CardTitle>
+          <CardTitle className="text-lg">全站流量趋势</CardTitle>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 gap-1">
@@ -148,25 +152,73 @@ export function DashboardPage() {
           </DropdownMenu>
         </CardHeader>
         <CardContent>
-          <div className="h-[300px] flex items-center justify-center text-muted-foreground bg-zinc-50 dark:bg-zinc-900/50 rounded-lg">
-             {/* 占位，等待后端提供聚合趋势接口 */}
-             <p>等待后端提供 /stats/user/trend 接口</p>
+          <div className="h-[300px]">
+             {loading ? (
+                <div className="h-full flex items-center justify-center text-muted-foreground bg-zinc-50 dark:bg-zinc-900/50 rounded-lg animate-pulse">
+                  加载趋势数据...
+                </div>
+             ) : trendData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorVisits" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#18181b" stopOpacity={0.8} />
+                        <stop offset="95%" stopColor="#18181b" stopOpacity={0} />
+                      </linearGradient>
+                      {/* Dark mode gradient */}
+                      <linearGradient id="colorVisitsDark" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#e4e4e7" stopOpacity={0.8} />
+                        <stop offset="95%" stopColor="#e4e4e7" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis 
+                       dataKey="time" 
+                       stroke="#888888" 
+                       fontSize={12} 
+                       tickLine={false} 
+                       axisLine={false}
+                       tickFormatter={(value) => {
+                         // 简单处理日期显示，截取 MM-DD
+                         if (!value) return '';
+                         const date = new Date(value);
+                         return isNaN(date.getTime()) ? value : `${date.getMonth()+1}-${date.getDate()}`;
+                       }} 
+                    />
+                    <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Area 
+                      type="monotone" 
+                      dataKey="value" 
+                      name="点击量"
+                      stroke="currentColor" 
+                      className="text-zinc-900 dark:text-zinc-100"
+                      fillOpacity={1} 
+                      fill="url(#colorVisits)" // 这里简单处理，实际应根据 ThemeContext 切换 ID
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+             ) : (
+                <div className="h-full flex items-center justify-center text-muted-foreground bg-zinc-50 dark:bg-zinc-900/50 rounded-lg">
+                   暂无趋势数据
+                </div>
+             )}
           </div>
         </CardContent>
       </Card>
 
-      {/* 最近链接快捷入口 - 改为多列卡片布局 */}
+      {/* 最近链接快捷入口 */}
       <div className="space-y-4">
         <h2 className="text-lg font-semibold tracking-tight">快捷入口</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {loading ? (
+            {loading && recentLinks.length === 0 ? (
                Array(4).fill(0).map((_, i) => (
                  <Card key={i} className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50 h-[100px] animate-pulse bg-zinc-100/50 dark:bg-zinc-800/50" />
                ))
-            ) : metrics.recentLinks.length === 0 ? (
+            ) : recentLinks.length === 0 ? (
                <div className="col-span-full py-8 text-center text-muted-foreground text-sm">暂无最近创建的链接</div>
             ) : (
-              metrics.recentLinks.map((link) => (
+              recentLinks.map((link) => (
                 <Card key={link.shortCode} className="group relative overflow-hidden rounded-xl border-zinc-200/50 transition-all hover:border-zinc-300 dark:border-zinc-800/50 dark:hover:border-zinc-700">
                   <CardContent className="p-4 flex flex-col justify-between h-full gap-2">
                     <div className="space-y-1 overflow-hidden">
@@ -194,7 +246,10 @@ export function DashboardPage() {
                       <span className="flex items-center gap-1">
                          <ArrowUpRight className="h-3 w-3" /> {link.clickCount || 0} 点击
                       </span>
-                      <span>{link.createdAt ? new Date(link.createdAt).toLocaleDateString() : '-'}</span>
+                      <span className="flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        {link.createdAt || link.created_at ? new Date(link.createdAt || link.created_at!).toLocaleDateString() : '-'}
+                      </span>
                     </div>
                   </CardContent>
                 </Card>
