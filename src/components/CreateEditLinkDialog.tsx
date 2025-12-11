@@ -49,10 +49,10 @@ export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLin
 
   // 使用显式类型 FormValues
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(formSchema) as any,
     defaultValues: {
       originalUrl: '',
-      shortCode: '',
+      shortCode: undefined,
       expiresIn: 'never',
       shareTitle: '',
       shareDesc: '',
@@ -113,7 +113,7 @@ export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLin
       // 注意：如果是创建，需要拿到 shortCode 才能调 share 接口。
       // 如果后端 POST /shortlinks 支持直接带 share 更好，但根据文档需分开调用。
       if (shortCode && (values.shareTitle || values.shareDesc || values.shareImage)) {
-         await http.put(`/shortlinks/${shortCode}/share`, {
+         await http.put(`/share/${shortCode}`, {
            shareTitle: values.shareTitle,
            shareDesc: values.shareDesc,
            shareImage: values.shareImage,
