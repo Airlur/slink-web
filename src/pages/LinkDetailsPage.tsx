@@ -375,8 +375,8 @@ export function LinkDetailsPage() {
               </div>
             </div>
 
-            {/* 隐藏的截图专用 DOM (固定尺寸 600x400，确保下载样式完美) */}
-            <div style={{ position: 'absolute', top: -9999, left: -9999 }}>
+            {/* 隐藏的截图专用 DOM (固定尺寸 600x400，确保下载样式完美，移出视口但保持可见性) */}
+            <div style={{ position: 'fixed', top: 0, left: 0, zIndex: -50, opacity: 0, pointerEvents: 'none' }}>
               <div id="poster-canvas" className="w-[600px] h-[400px] bg-white relative flex flex-col overflow-hidden border">
                  {/* 图片区域 (240px) */}
                  <div className="h-[240px] w-full bg-zinc-100 relative overflow-hidden flex items-center justify-center">
@@ -422,9 +422,32 @@ export function LinkDetailsPage() {
               </div>
             </div>
 
-            <Button variant="default" className="w-full" onClick={handleDownloadCard}>
-              <Download className="mr-2 h-4 w-4" /> 下载卡片
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" size="sm" onClick={handleDownloadCard}>
+                <Download className="mr-2 h-4 w-4" /> 下载卡片
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="default" size="sm">
+                    <Share2 className="mr-2 h-4 w-4" /> 分享卡片
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => handleSocialShare('twitter')} className="gap-2">
+                    <TwitterIcon /> Twitter / X
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleSocialShare('facebook')} className="gap-2">
+                    <FacebookIcon /> Facebook
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleSocialShare('qq')} className="gap-2">
+                    <QQIcon /> QQ 分享
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleSocialShare('wechat')} className="gap-2">
+                    <WechatIcon /> 微信 (扫码)
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
       </Card>
