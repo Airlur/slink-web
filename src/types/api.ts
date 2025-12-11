@@ -194,10 +194,28 @@ export interface StatsSourcesResponse {
 }
 
 export interface AccessLog {
-  ip: string;
-  timestamp: string; // ISO 日期字符串
-  userAgent: string;
-  // ... 其他日志详情
+  id?: number;
+  ID?: number;
+  shortCode?: string;
+  ShortCode?: string;
+  ip?: string;
+  IP?: string;
+  userAgent?: string;
+  UserAgent?: string;
+  deviceType?: string;
+  DeviceType?: string;
+  osVersion?: string;
+  OsVersion?: string;
+  browser?: string;
+  Browser?: string;
+  province?: string;
+  Province?: string;
+  city?: string;
+  City?: string;
+  channel?: string;
+  Channel?: string;
+  accessedAt?: string;
+  AccessedAt?: string;
 }
 export interface StatsLogsResponse {
   data: AccessLog[];

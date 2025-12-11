@@ -1,44 +1,56 @@
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { 
   Copy, Download, Edit, Loader2, ExternalLink, Calendar, 
-  Clock, MousePointerClick, Trash2, Globe, Shield, Tag, Share2
+  Clock, MousePointerClick, Trash2, Globe, Shield, Tag, Share2,
+  ChevronLeft, ChevronRight, MapPin, Monitor
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import QRCode from 'react-qr-code';
 import { toast } from 'sonner';
 import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  AreaChart,
-  Area,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
+  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid
 } from 'recharts';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useState, useEffect } from 'react';
 import { CreateEditLinkDialog } from '@/components/CreateEditLinkDialog';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
 } from "@/components/ui/alert-dialog";
 import http from '@/lib/http';
 import type { ApiResponse, Shortlink, StatsTrendResponse, StatsLogsResponse, AccessLog } from '@/types/api';
+import html2canvas from 'html2canvas';
+
+// Icons
+const WechatIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-green-600"><path d="M8.69 14.9c-4.3 0-7.8-3.1-7.8-7.1 0-3.9 3.5-7.1 7.8-7.1s7.8 3.2 7.8 7.1c0 3.9-3.5 7.1-7.8 7.1zM20.2 16c0-3.3-3.1-5.9-6.9-5.9s-6.9 2.6-6.9 5.9c0 3.3 3.1 5.9 6.9 5.9 0 0 .1 0 .1 0 .1 0 .2 0 .3 0 .4 0 .8 0 1.2-.1l2.5 1.4-.6-2.2c1.7-1.3 2.8-3.1 2.8-5z"/></svg>
+);
+const QQIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-blue-500"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 17.5c-4.1 0-7.5-3.4-7.5-7.5S7.9 4.5 12 4.5s7.5 3.4 7.5 7.5-3.4 7.5-7.5 7.5z"/></svg>
+);
+const TwitterIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-sky-500"><path d="M22 4s-.7.5-1.5.7c.8-.5 1.5-1.2 1.5-2.2-.8.5-1.6.8-2.6 1-2.4-2.4-6.2-2.4-8.6 0-1.2 1.2-1.9 2.8-1.9 4.5 0 .4 0 .7.1 1.1-6.9-.4-11.5-3.6-13-8.6-.4 1.1-.6 2.3-.6 3.6 0 2.2 1.1 4.2 2.8 5.3-.9 0-1.9-.3-2.7-.8 0 3 2.1 5.6 5.1 6.3-.5.1-1.1.2-1.7.2-.4 0-.8 0-1.2-.1.8 2.6 3.3 4.5 6.2 4.6-2.2 1.7-5.1 2.7-8.2 2.7-.5 0-1.1 0-1.6-.1 2.9 1.9 6.4 2.9 10.1 2.9 12 0 18.6-9.9 18.6-18.6l-.1-.8c1.3-.9 2.4-2 3.3-3.2z"/></svg>
+);
+const FacebookIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-blue-700"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+);
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#AF19FF'];
 
@@ -57,55 +69,79 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export function LinkDetailsPage() {
   const { shortCode } = useParams<{ shortCode: string }>();
   const navigate = useNavigate();
+  
+  // Data States
   const [link, setLink] = useState<Shortlink | null>(null);
   const [loading, setLoading] = useState(true);
   const [trendData, setTrendData] = useState<any[]>([]);
   const [logs, setLogs] = useState<AccessLog[]>([]);
+  const [logPagination, setLogPagination] = useState({ page: 1, limit: 10, total: 0 });
+  const [logsLoading, setLogsLoading] = useState(false);
+
+  // UI States
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
-  // 占位数据 (等待后端实现相关统计接口)
-  const [geoData, setGeoData] = useState([
-    { name: '暂无数据', value: 0 },
-  ]);
-  const [deviceData, setDeviceData] = useState([
-    { name: '暂无数据', value: 0 },
-  ]);
+  // Placeholder Data
+  const [geoData, setGeoData] = useState([{ name: '暂无数据', value: 0 }]);
+  const [deviceData, setDeviceData] = useState([{ name: '暂无数据', value: 0 }]);
 
+  // Initial Fetch (Link Info & Charts)
   useEffect(() => {
     if (!shortCode) return;
 
-    const fetchData = async () => {
+    const fetchDetails = async () => {
       setLoading(true);
       try {
+        // 1. Link Info
         const linkRes = await http.get<ApiResponse<Shortlink>>(`/shortlinks/${shortCode}`);
         if (linkRes.data.code === 200) {
           setLink(linkRes.data.data);
         }
 
+        // 2. Trend Data
         try {
           const trendRes = await http.get<ApiResponse<StatsTrendResponse>>(`/shortlinks/${shortCode}/stats/trend?granularity=day`);
           if (trendRes.data.code === 200 && trendRes.data.data?.trend) {
              setTrendData(trendRes.data.data.trend.map(t => ({ name: t.time, clicks: t.count })));
           }
-        } catch (e) { console.warn('获取趋势失败或接口未就绪', e); }
-
-        try {
-          const logsRes = await http.get<ApiResponse<StatsLogsResponse>>(`/shortlinks/${shortCode}/stats/logs?page=1&page_size=50`);
-          if (logsRes.data.code === 200 && logsRes.data.data?.data) {
-            setLogs(logsRes.data.data.data);
-          }
-        } catch (e) { console.warn('获取日志失败或接口未就绪', e); }
+        } catch (e) { console.warn('Trend fetch failed', e); }
 
       } catch (error) {
-        console.error('加载详情失败:', error);
+        console.error('Details load failed:', error);
         toast.error('无法加载链接详情');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchData();
+    fetchDetails();
+  }, [shortCode]);
+
+  // Logs Fetch
+  const fetchLogs = async (page: number) => {
+    if (!shortCode) return;
+    setLogsLoading(true);
+    try {
+      const res = await http.get<ApiResponse<StatsLogsResponse>>(`/shortlinks/${shortCode}/stats/logs`, {
+        params: { page, limit: logPagination.limit }
+      });
+      
+      if (res.data.code === 200 && res.data.data) {
+        setLogs(res.data.data.data || []);
+        if (res.data.data.pagination) {
+          setLogPagination(prev => ({ ...prev, page, total: res.data.data.pagination.total }));
+        }
+      }
+    } catch (e) {
+      console.warn('Logs fetch failed', e);
+    } finally {
+      setLogsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLogs(1);
   }, [shortCode]);
 
   const handleCopy = (text: string) => {
@@ -113,32 +149,60 @@ export function LinkDetailsPage() {
     toast.success('已复制到剪贴板！');
   };
 
-  const downloadQRCode = () => {
-    const svgElement = document.getElementById('qrcode-svg');
-    if (svgElement) {
-      const svgData = new XMLSerializer().serializeToString(svgElement);
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        const img = new Image();
-        img.onload = () => {
-          canvas.width = img.width;
-          canvas.height = img.height;
-          ctx.drawImage(img, 0, 0);
-          const pngFile = canvas.toDataURL('image/png');
-          const downloadLink = document.createElement('a');
-          downloadLink.href = pngFile;
-          downloadLink.download = `${shortCode}-qrcode.png`;
-          document.body.appendChild(downloadLink);
-          downloadLink.click();
-          document.body.removeChild(downloadLink);
-          toast.success('二维码已下载！');
-        };
-        img.src = 'data:image/svg+xml;base64,' + btoa(svgData);
-      }
-    } else {
-      toast.error('无法找到二维码进行下载。');
+  // 下载卡片 (html2canvas)
+  const handleDownloadCard = async () => {
+    const element = document.getElementById('share-card-preview');
+    if (!element) {
+      toast.error('找不到预览卡片');
+      return;
     }
+    
+    try {
+      const canvas = await html2canvas(element, {
+        useCORS: true,
+        scale: 2, // 高清
+        backgroundColor: '#ffffff',
+      });
+      
+      const dataUrl = canvas.toDataURL('image/png');
+      const downloadLink = document.createElement('a');
+      downloadLink.href = dataUrl;
+      downloadLink.download = `${shortCode}-card.png`;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      document.body.removeChild(downloadLink);
+      toast.success('卡片已下载！');
+    } catch (err) {
+      console.error('Download failed:', err);
+      toast.error('下载失败，可能是由于图片跨域限制');
+    }
+  };
+
+  const handleSocialShare = (platform: 'twitter' | 'facebook' | 'qq' | 'wechat') => {
+    if (!link) return;
+    const text = link.share?.title || link.shortUrl;
+    const url = encodeURIComponent(link.shortUrl);
+    const summary = encodeURIComponent(link.share?.desc || '');
+    const pics = encodeURIComponent(link.share?.image || '');
+    let shareUrl = '';
+
+    switch (platform) {
+      case 'twitter':
+        shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${url}`;
+        break;
+      case 'facebook':
+        shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${url}`;
+        break;
+      case 'qq':
+        // QQ PC 分享链接
+        shareUrl = `http://connect.qq.com/widget/shareqq/index.html?url=${url}&title=${encodeURIComponent(text)}&summary=${summary}&pics=${pics}`;
+        break;
+      case 'wechat':
+        // 微信通常无法直接唤起，提示扫码
+        toast('请使用微信“扫一扫”扫描右侧二维码分享');
+        return;
+    }
+    window.open(shareUrl, '_blank', 'width=800,height=600');
   };
 
   const handleDelete = async () => {
@@ -166,18 +230,25 @@ export function LinkDetailsPage() {
     return <div>找不到该短链接信息。</div>;
   }
 
+  const totalPages = Math.ceil(logPagination.total / logPagination.limit);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-10">
       {/* 头部信息卡片 */}
       <Card className="overflow-hidden rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-        <div className="flex flex-col lg:flex-row">
+        <div className="flex flex-col xl:flex-row">
           {/* 左侧：主要信息 */}
           <div className="flex-1 p-6 space-y-6">
-            {/* 1. 标题与操作栏 */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                  <Globe className="h-5 w-5" />
+                {/* 网站图标 */}
+                <div className="h-10 w-10 rounded-full bg-zinc-100 flex items-center justify-center overflow-hidden border">
+                   <img
+                      src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=64`}
+                      alt="Icon"
+                      className="h-6 w-6 object-cover"
+                      onError={(e) => { e.currentTarget.src = '/assets/favicon.svg'; }}
+                    />
                 </div>
                 <div>
                   <h1 className="text-2xl font-bold tracking-tight">{link.shortUrl.split('/').pop()}</h1>
@@ -211,7 +282,6 @@ export function LinkDetailsPage() {
 
             <Separator />
 
-            {/* 2. 原始链接 */}
             <div>
               <h3 className="text-sm font-medium text-muted-foreground mb-1">原始链接</h3>
               <div className="flex items-center gap-2 bg-muted/50 p-3 rounded-md group">
@@ -222,7 +292,6 @@ export function LinkDetailsPage() {
               </div>
             </div>
 
-            {/* 3. 详细元数据 Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground flex items-center gap-1"><Calendar className="h-3 w-3" /> 创建时间</p>
@@ -253,44 +322,82 @@ export function LinkDetailsPage() {
             </div>
           </div>
 
-          {/* 右侧/下方：二维码与预览 (Desktop时在右侧，Mobile在下方) */}
-          <div className="lg:w-80 border-t lg:border-t-0 lg:border-l bg-zinc-50/50 dark:bg-zinc-900/50 p-6 flex flex-col gap-6">
-            {/* 二维码 */}
-            <div className="flex flex-col items-center gap-3">
-              <div className="bg-white p-2 rounded-lg border shadow-sm">
+          {/* 右侧：分享海报与二维码 (预览区域 id="share-card-preview") */}
+          <div className="xl:w-96 border-t xl:border-t-0 xl:border-l bg-zinc-50/50 dark:bg-zinc-900/50 p-6 flex flex-col gap-4">
+            <h3 className="text-sm font-medium flex items-center gap-2">
+              <Share2 className="h-4 w-4" /> 分享卡片
+            </h3>
+            
+            {/* 这个 div 将被 html2canvas 截图 */}
+            <div id="share-card-preview" className="relative rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden group bg-white dark:bg-zinc-950">
+              <div className="aspect-[1.91/1] w-full bg-muted relative flex items-center justify-center overflow-hidden">
+                {link.share?.image ? (
+                  <img src={link.share.image} alt="OG" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" crossOrigin="anonymous" />
+                ) : (
+                  <div className="text-muted-foreground text-xs flex flex-col items-center gap-1">
+                    <Globe className="h-8 w-8 opacity-20" />
+                    <span>无预览图</span>
+                  </div>
+                )}
+              </div>
+              
+              <div className="p-4 pr-24 min-h-[100px]">
+                <h4 className="font-bold text-sm line-clamp-2 leading-tight mb-1">
+                  {link.share?.title || '未设置分享标题'}
+                </h4>
+                <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
+                  {link.share?.desc || '未设置描述信息...'}
+                </p>
+                <p className="text-[10px] text-muted-foreground uppercase opacity-70 flex items-center gap-1">
+                  <img
+                      src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=16`}
+                      alt="Icon"
+                      className="h-3 w-3 object-cover"
+                      onError={(e) => { e.currentTarget.src = '/assets/favicon.svg'; }}
+                      crossOrigin="anonymous"
+                    />
+                  {new URL(link.originalUrl).hostname}
+                </p>
+              </div>
+
+              {/* QR Code Overlay */}
+              <div className="absolute bottom-3 right-3 bg-white p-1.5 rounded-lg border shadow-sm z-10">
                 <QRCode
                   id="qrcode-svg"
                   value={link.shortUrl}
-                  size={140}
+                  size={72}
                   level="M"
                   bgColor="#ffffff"
                   fgColor="#000000"
                 />
               </div>
-              <Button variant="outline" size="sm" className="w-full" onClick={downloadQRCode}>
-                <Download className="mr-2 h-4 w-4" /> 下载二维码
-              </Button>
             </div>
 
-            {/* OG Preview */}
-            <div className="space-y-2">
-              <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                <Share2 className="h-3 w-3" /> 社交分享预览
-              </h3>
-              <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
-                {link.share?.image ? (
-                  <img src={link.share.image} alt="OG" className="w-full aspect-[1.91/1] object-cover" />
-                ) : (
-                  <div className="w-full aspect-[1.91/1] bg-muted flex items-center justify-center text-muted-foreground text-xs">
-                    无预览图
-                  </div>
-                )}
-                <div className="p-3 space-y-1">
-                  <p className="text-xs font-semibold line-clamp-1">{link.share?.title || '未设置标题'}</p>
-                  <p className="text-[10px] text-muted-foreground line-clamp-2">{link.share?.desc || '未设置描述信息...'}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase mt-1">{new URL(link.originalUrl).hostname}</p>
-                </div>
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" size="sm" onClick={handleDownloadCard}>
+                <Download className="mr-2 h-4 w-4" /> 下载卡片
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="default" size="sm">
+                    <Share2 className="mr-2 h-4 w-4" /> 分享卡片
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => handleSocialShare('twitter')} className="gap-2">
+                    <TwitterIcon /> Twitter / X
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleSocialShare('facebook')} className="gap-2">
+                    <FacebookIcon /> Facebook
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleSocialShare('qq')} className="gap-2">
+                    <QQIcon /> QQ 分享
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleSocialShare('wechat')} className="gap-2">
+                    <WechatIcon /> 微信 (扫码)
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>
@@ -298,7 +405,6 @@ export function LinkDetailsPage() {
 
       {/* 可视化图表 */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* 主要趋势图 */}
         <Card className="lg:col-span-2 rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
           <CardHeader>
             <CardTitle>流量趋势</CardTitle>
@@ -329,93 +435,103 @@ export function LinkDetailsPage() {
           </CardContent>
         </Card>
 
-        {/* 地理分布 */}
         <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
           <CardHeader>
             <CardTitle>地理分布</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-[250px] flex gap-4">
-              {/* 地图占位符 */}
-              <div className="flex-1 flex items-center justify-center bg-muted rounded-md text-muted-foreground text-sm">
-                地图（需接入 /stats/geo 接口）
-              </div>
-              <div className="w-1/3 space-y-1">
-                {geoData.map((data, index) => (
-                  <div key={data.name || index} className="flex justify-between text-sm">
-                    <span>{data.name}</span>
-                    <span className="font-medium">{data.value}</span>
-                  </div>
-                ))}
-              </div>
+            <div className="h-[250px] flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
+              <MapPin className="mr-2 h-4 w-4" /> 地图数据接口开发中...
             </div>
           </CardContent>
         </Card>
 
-        {/* 设备/来源分布 */}
         <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
           <CardHeader>
-            <CardTitle>设备/来源分布</CardTitle>
+            <CardTitle>设备分布</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-[250px] flex items-center justify-center">
-              {deviceData[0].name === '暂无数据' ? (
-                 <div className="text-muted-foreground text-sm">暂无设备数据 (需接入 /stats/devices 接口)</div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                    <Pie
-                      data={deviceData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      fill="#8884d8"
-                      paddingAngle={5}
-                      dataKey="value"
-                    >
-                      {deviceData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<CustomTooltip />} />
-                    <Legend layout="vertical" align="right" verticalAlign="middle" />
-                  </PieChart>
-                </ResponsiveContainer>
-              )}
+            <div className="h-[250px] flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
+              <Monitor className="mr-2 h-4 w-4" /> 设备数据接口开发中...
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* 访问日志 */}
+      {/* 访问日志 (严格独立列) */}
       <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>访问日志</CardTitle>
+          <div className="text-xs text-muted-foreground">共 {logPagination.total} 条记录</div>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="recent" className="w-full">
-            <TabsList>
-              <TabsTrigger value="recent">最近50条</TabsTrigger>
-              {/* <TabsTrigger value="all">所有日志</TabsTrigger> */}
-            </TabsList>
-            <TabsContent value="recent" className="mt-4">
-              <div className="space-y-4">
-                {logs.map((log, index) => (
-                  <div key={index} className="rounded-md border p-3 text-sm">
-                    <div className="flex items-center justify-between">
-                      <p className="font-medium">{log.ip}</p>
-                      <p className="text-muted-foreground">{log.timestamp ? new Date(log.timestamp).toLocaleString() : '-'}</p>
-                    </div>
-                    <p className="text-muted-foreground truncate">{log.userAgent}</p>
-                  </div>
-                ))}
-                {logs.length === 0 && (
-                  <p className="text-center text-muted-foreground">没有访问日志。</p>
-                )}
-              </div>
-            </TabsContent>
-          </Tabs>
+          {logsLoading ? (
+             <div className="py-8 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+          ) : logs.length === 0 ? (
+             <div className="py-8 text-center text-muted-foreground text-sm">暂无访问日志</div>
+          ) : (
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>IP</TableHead>
+                    <TableHead>UserAgent</TableHead>
+                    <TableHead>设备类型</TableHead>
+                    <TableHead>操作系统</TableHead>
+                    <TableHead>浏览器</TableHead>
+                    <TableHead>省份</TableHead>
+                    <TableHead>城市</TableHead>
+                    <TableHead>渠道</TableHead>
+                    <TableHead>访问时间</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {logs.map((log) => (
+                    <TableRow key={log.id || log.ID}>
+                      <TableCell className="font-mono text-xs whitespace-nowrap">{log.ip || log.IP}</TableCell>
+                      <TableCell className="max-w-[200px] truncate text-xs" title={log.userAgent || log.UserAgent}>
+                        {log.userAgent || log.UserAgent || '-'}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{log.deviceType || log.DeviceType}</TableCell>
+                      <TableCell className="whitespace-nowrap">{log.osVersion || log.OsVersion}</TableCell>
+                      <TableCell className="whitespace-nowrap">{log.browser || log.Browser}</TableCell>
+                      <TableCell className="whitespace-nowrap">{log.province || log.Province || 'Unknown'}</TableCell>
+                      <TableCell className="whitespace-nowrap">{log.city || log.City || 'Unknown'}</TableCell>
+                      <TableCell className="whitespace-nowrap">{log.channel || log.Channel || 'Direct'}</TableCell>
+                      <TableCell className="font-mono text-xs whitespace-nowrap">
+                        {(log.accessedAt || log.AccessedAt) ? new Date(log.accessedAt || log.AccessedAt!).toLocaleString() : '-'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          {/* 分页组件 */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-end space-x-2 mt-4 pt-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => fetchLogs(logPagination.page - 1)}
+                disabled={logPagination.page <= 1 || logsLoading}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                {logPagination.page} / {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => fetchLogs(logPagination.page + 1)}
+                disabled={logPagination.page >= totalPages || logsLoading}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
       
@@ -423,10 +539,7 @@ export function LinkDetailsPage() {
         open={isEditDialogOpen}
         onOpenChange={setIsEditDialogOpen}
         editingLink={link}
-        onSuccess={() => {
-           // 刷新页面或重新获取数据
-           window.location.reload(); 
-        }}
+        onSuccess={() => window.location.reload()}
       />
 
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
