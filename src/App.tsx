@@ -29,18 +29,35 @@ const GuestRoute = () => {
   return isAuthenticated ? <Navigate to="/dashboard" replace /> : <Outlet />;
 };
 
+import { useUIStore } from './store/ui';
+import { CreateEditLinkDialog } from './components/CreateEditLinkDialog';
+
 // Dashboard Layout component (moved here to centralize layout definition)
-const DashboardLayout = () => (
-  <div className="grid h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[240px_1fr] overflow-hidden">
-    <Sidebar />
-    <div className="flex flex-col h-full overflow-hidden"> {/* Add overflow-hidden here to constrain flex child */}
-      <Header />
-      <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-        <Outlet />
-      </main>
+const DashboardLayout = () => {
+  const { isCreateLinkDialogOpen, setCreateLinkDialogOpen } = useUIStore();
+
+  return (
+    <div className="grid h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[240px_1fr] overflow-hidden">
+      <Sidebar />
+      <div className="flex flex-col h-full overflow-hidden"> {/* Add overflow-hidden here to constrain flex child */}
+        <Header />
+        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+          <Outlet />
+        </main>
+      </div>
+      <CreateEditLinkDialog 
+        open={isCreateLinkDialogOpen} 
+        onOpenChange={setCreateLinkDialogOpen} 
+        onSuccess={() => {
+           // 简单处理：如果在相关页面，刷新以更新数据
+           if (window.location.pathname === '/links' || window.location.pathname === '/dashboard') {
+             window.location.reload(); 
+           }
+        }}
+      />
     </div>
-  </div>
-);
+  );
+};
 
 function App() {
   return (

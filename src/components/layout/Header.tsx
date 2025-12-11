@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator, BreadcrumbPage } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
+import { useUIStore } from '@/store/ui';
 
 const breadcrumbNameMap: Record<string, string> = {
   '/dashboard': '概览',
@@ -15,6 +16,7 @@ const breadcrumbNameMap: Record<string, string> = {
 export function Header() {
   const location = useLocation();
   const pathnames = location.pathname.split('/').filter((x) => x);
+  const openCreateLinkDialog = useUIStore((state) => state.openCreateLinkDialog);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b border-zinc-200 bg-white px-4 dark:border-zinc-800 dark:bg-zinc-950 lg:h-[60px] lg:px-6">
@@ -60,11 +62,9 @@ export function Header() {
         </Breadcrumb>
       </div>
       {/* 右侧: 全局 "创建链接" 按钮 */}
-      <Button asChild className="gap-1">
-        <Link to="/links?action=create">
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">创建链接</span>
-        </Link>
+      <Button onClick={openCreateLinkDialog} className="gap-1">
+        <Plus className="h-4 w-4" />
+        <span className="hidden sm:inline">创建链接</span>
       </Button>
     </header>
   );
