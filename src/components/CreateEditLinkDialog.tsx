@@ -13,15 +13,14 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import type { CreateShortlinkRequest, Shortlink, SetShareInfoRequest } from '@/types/api';
+import type { Shortlink } from '@/types/api';
 import http from '@/lib/http';
 import { toast } from 'sonner';
-import { Globe, Share2 } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 
 interface CreateEditLinkDialogProps {
   open: boolean;
@@ -41,12 +40,14 @@ const formSchema = z.object({
   shareImage: z.string().optional(), 
 });
 
+// 显式推断类型
 type FormValues = z.infer<typeof formSchema>;
 
 export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLink }: CreateEditLinkDialogProps) {
   const isEditing = !!editingLink;
   const [activeTab, setActiveTab] = useState("general");
 
+  // 使用显式类型 FormValues
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -95,15 +96,15 @@ export function CreateEditLinkDialog({ open, onOpenChange, onSuccess, editingLin
         await http.put(`/shortlinks/${shortCode}`, {
           originalUrl: values.originalUrl,
           // shortCode 和 expiresIn 在 PUT 中可能受限，视后端实现而定
-          expiresIn: values.expiresIn as any, 
+          expiresIn: values.expiresIn, 
         });
       } else {
         const res = await http.post('/shortlinks', {
           originalUrl: values.originalUrl,
           shortCode: values.shortCode || undefined,
-          expiresIn: values.expiresIn as any,
+          expiresIn: values.expiresIn,
         });
-        if (res.data.code === 0) { // 假设 code 0 是成功
+        if (res.data.code === 200 || res.data.code === 0) { // 兼容两种 code
            shortCode = res.data.data.shortCode;
         }
       }
