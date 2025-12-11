@@ -1,76 +1,103 @@
-# GEMINI Context & Memory
+# GEMINI 上下文与记忆
 
-This document serves as a persistent context and memory file for the Gemini CLI Agent working on the **SLINK** project. It summarizes the core objectives, architectural decisions, design guidelines, and API structure to ensure consistency across development sessions.
+本文档作为 Gemini CLI Agent 在 **SLINK** 项目中的持久化上下文和记忆文件。它总结了核心目标、架构决策、设计指南和 API 结构，以确保开发会话的一致性。
 
-## 1. Project Identity
-*   **Name:** SLINK
-*   **Type:** SaaS Short Link Management Platform
-*   **Goal:** Build a high-performance, aesthetically "Modern Minimal" (Vercel/Dub.co style) short link manager.
-*   **Role:** Senior Frontend Architect & UI/UX Expert.
+## 1. 项目身份
+*   **名称:** SLINK
+*   **类型:** SaaS 短链接管理平台
+*   **目标:** 构建一个高性能、美观的“现代极简”(Vercel/Dub.co 风格) 短链接管理器。
+*   **角色:** 高级前端架构师 & UI/UX 专家。
 
-## 2. Tech Stack & Infrastructure
-*   **Core:** React 19 (User specified 18+, installed 19), Vite, TypeScript.
-*   **Styling:** Tailwind CSS, Shadcn/ui (Radix Primitives).
-*   **Icons:** Lucide React (Mandatory: `stroke-width={1.5}` for all icons).
-*   **State Management:**
-    *   Server State: TanStack Query (v5).
-    *   Client State: Zustand.
-*   **Routing:** React Router v6 (Installed v7, effectively compatible).
-*   **Forms:** React Hook Form + Zod.
-*   **Charts:** Recharts (Heavily customized, no default grid/styles).
-*   **HTTP:** Axios.
-*   **Animation:** Framer Motion.
-*   **Notifications:** Sonner.
+## 2. 技术栈与基础设施
+*   **核心:** React 19, Vite, TypeScript.
+*   **样式:** Tailwind CSS, Shadcn/ui (Radix Primitives).
+*   **图标:** Lucide React (强制: `stroke-width={1.5}`).
+*   **状态管理:**
+    *   服务端状态: TanStack Query (v5).
+    *   客户端状态: Zustand.
+*   **路由:** React Router v6.
+*   **表单:** React Hook Form + Zod.
+*   **图表:** Recharts (高度定制，无默认网格/样式).
+*   **HTTP:** Axios (已配置拦截器与 Token 刷新).
+*   **动画:** Framer Motion.
+*   **通知:** Sonner.
+*   **环境:** 
+    *   开发服务器代理: `/api/v1` -> `http://localhost:8080` (解决跨域).
+    *   Strict Mode: 已关闭 (避免重复请求).
 
-## 3. Design Language (Modern Minimal)
-*   **Theme:** Black/White/Gray (Zinc/Slate) primary.
-    *   *Light Mode:* White bg, near-black text.
-    *   *Dark Mode:* Deep gray bg (not pure black), gray-white text.
-*   **Borders:** Thin, subtle borders (`border-zinc-200`/`800`) instead of heavy background colors.
-*   **Visuals:**
-    *   Glassmorphism (`backdrop-blur`) for headers/floating elements.
-    *   Micro-interactions (`scale-95` on click, smooth hover states).
-*   **Charts:** Smooth curves (`type="monotone"`), gradient fills for areas, custom black tooltips.
-*   **Components:**
-    *   **Buttons:** Solid black primary, ghost/outline secondary.
-    *   **Loading:** Skeleton screens only (No full-screen spinners).
-    *   **Input:** Large click areas, subtle focus states (no heavy glow).
+## 3. 设计语言 (现代极简)
+*   **主题:** 黑/白/灰 (Zinc/Slate) 主色调。
+    *   *亮色模式:* 白底，近黑文字。
+    *   *暗色模式:* 深灰底 (非纯黑)，灰白文字。
+*   **边框:** 细微边框 (`border-zinc-200`/`800`) 代替厚重背景色。
+*   **视觉:**
+    *   毛玻璃效果 (`backdrop-blur`) 用于头部/浮动元素。
+    *   微交互 (点击缩放 `scale-95`，平滑悬停状态)。
+*   **组件:**
+    *   **按钮:** 实心黑主按钮，幽灵/轮廓次按钮。
+    *   **加载:** 骨架屏 (Skeleton) 为主。
+    *   **输入框:** 大点击区域，微妙聚焦状态。
 
-## 4. Architecture & Directory Structure
-*   **`src/components/ui`**: Shadcn primitives.
-*   **`src/lib`**: Utilities (`utils.ts`, axios instance).
-*   **`src/types`**: TypeScript definitions (Prioritize `api.ts`).
-*   **`src/features`** or **`src/pages`**: Business logic organization.
+## 4. 架构与目录结构
+*   **`src/components/ui`**: Shadcn 基础组件。
+*   **`src/lib`**: 工具库 (`http.ts` 封装 Axios, `utils.ts`).
+*   **`src/types`**: TypeScript 定义 (核心文件 `api.ts`).
+*   **`src/pages`**: 页面级组件 (Dashboard, Links, Details, Auth, etc.).
+*   **`src/store`**: Zustand 状态 (auth.ts).
 
-## 5. API Overview (Backend: Go)
-*   **Base URL:** (To be configured in `.env`, likely `/api/v1`)
+## 5. API 概览 (后端: Go)
+*   **Base URL:** `/api/v1` (通过 Vite Proxy 转发到 localhost:8080).
 *   **Auth:** Bearer Token (JWT).
-    *   `POST /login` -> Returns `accessToken` + `refreshToken`.
-    *   `POST /users/token/refresh` -> Refresh token flow.
-*   **Core Modules:**
-    *   **Captcha:** Email/SMS verification for auth.
-    *   **User:** Register, Login, Profile, Password Reset.
-    *   **Shortlinks:** CRUD, Analytics, QR Code, Validation.
-    *   **Stats:** Detailed analytics (Trend, Geo, Device, Source).
-    *   **Tags:** Organization.
-    *   **Share:** OG Card customization.
+    *   `POST /login` -> 返回 `accessToken` + `refreshToken`.
+    *   `POST /users/token/refresh` -> 刷新 Token.
+    *   `POST /users/logout` -> 退出登录.
 
-## 6. Implementation Strategy
-1.  **Definitions:** Define TS types in `src/types/api.ts` based on Swagger.
-2.  **Layout:** Build `Sidebar`, `Header`, and public `Navbar`.
-3.  **Pages:**
-    *   **Landing:** Hero input, result card, aesthetic visual hook.
-    *   **Auth:** Split layout (Art + Form).
-    *   **Dashboard:** Metric cards (sparklines), Trend chart.
-    *   **Links:** Row-card style table, filtering, inline actions.
-    *   **Details:** Deep analytics, QR code, OG preview.
+## 6. 功能进度与状态
 
-## 7. Operating Environment
-*   **OS:** Windows 10 (win32).
-*   **Shell:** PowerShell.
-*   **Root:** `E:\WebProject\slink-web`.
+### ✅ 已完成功能
+*   **认证:** 登录、注册、退出登录 (含后端调用)、Token 自动刷新。
+*   **布局:** 响应式 Dashboard 布局 (Sidebar + Header + Scrollable Main)、Auth 布局。
+*   **概览页 (Dashboard):** 统计卡片 (部分 Mock)、最近链接 (Grid 布局, limit=4)。
+*   **链接管理 (Links):** 分页列表、搜索、标签筛选 (真实接口)、高级排序 (按时间/点击量)、删除。
+*   **链接详情 (Details):** 基础信息、二维码下载、趋势图表、访问日志、编辑弹窗。
+*   **用户设置:** 个人资料修改、密码修改。
 
-## 8. Constraints
-*   **Language:** Documentation and communication in **Simplified Chinese** (except this file).
-*   **Code:** Strict adherence to project conventions.
-*   **Safety:** Explain file system modifications.
+### ⏳ 待开发/待完善功能
+1.  **统计图表完善 (LinkDetailsPage)**:
+    *   去除 Mock 数据，对接真实接口。
+    *   实现：来源分析、地理分布、设备分布。
+2.  **短链接高级操作**:
+    *   **编辑弹窗**: 完善表单，支持有效期修改、状态切换、自定义短码。
+    *   **标签管理**: 在创建/编辑时支持添加/移除标签。
+3.  **分享模块 (Share/OG)**:
+    *   前端配置界面：允许用户自定义分享标题、描述、图片。
+    *   需在“退出登录”功能完成后开发。
+4.  **忘记密码流程**:
+    *   页面开发：发送验证码 -> 验证 -> 重置密码 (三步走)。
+5.  **AI 分析功能 (新需求)**:
+    *   设置页：配置 API Key 和 模型。
+    *   详情页：调用后端 AI 接口分析统计数据，给出建议。
+
+## 7. 开发规范与约束
+*   **Git 提交信息**: **必须使用中文**。格式: `type(scope): description`.
+    *   Example: `feat(auth): 完善退出登录功能`
+*   **代码风格**: 严格遵循现有的 TypeScript + Tailwind 规范。
+*   **文档操作**: 仅提供内容更新，由用户手动校对后提交 Git。
+*   **API 交互**:
+    *   优先使用 `src/types/api.ts` 定义的类型。
+    *   遇到不确定的接口，先反馈，**不要 Mock** (除非用于 UI 占位并明确标注)。
+
+## 8. 后端接口需求清单 (需用户开发)
+*   **统计模块**:
+    *   `GET /stats/user/overview`: 用户级聚合统计 (总点击、今日点击等)。
+    *   `GET /shortlinks/{code}/stats/overview`: 单链概览 (目前详情页缺这个)。
+    *   `GET /shortlinks/{code}/stats/sources`: 来源分析。
+    *   `GET /shortlinks/{code}/stats/geo`: 地理分布 (省/市)。
+    *   `GET /shortlinks/{code}/stats/devices`: 设备分布 (OS/Browser)。
+*   **AI 模块**:
+    *   `POST /ai/analyze`: 接收统计数据或短链接 ID，返回分析建议。
+*   **其他**:
+    *   `POST /shortlinks` 需要支持 `tags` 字段（以便在创建时直接打标签）。
+
+---
+**最后更新日期:** 2025年12月11日
