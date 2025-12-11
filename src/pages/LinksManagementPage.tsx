@@ -15,7 +15,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Copy, Plus, Search, ChevronDown, Edit, QrCode, Trash2, BarChart2, Loader2, Link as LinkIcon } from 'lucide-react';
+import { Copy, Plus, Search, ChevronDown, Edit, QrCode, Trash2, BarChart2, Loader2, Link as LinkIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CreateEditLinkDialog } from '@/components/CreateEditLinkDialog';
 import type { Shortlink, ApiResponse } from '@/types/api';
@@ -29,7 +29,7 @@ export function LinksManagementPage() {
   // 数据状态
   const [links, setLinks] = useState<Shortlink[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 5, total: 0 }); // 每页显示5条
+  const [pagination, setPagination] = useState({ page: 1, limit: 8, total: 0 }); // 改为每页8条
   const [searchQuery, setSearchQuery] = useState('');
 
   // 获取短链接列表
@@ -48,9 +48,9 @@ export function LinksManagementPage() {
       if (res.data.code === 200 && res.data.data) {
         // 尝试适配两种可能的结构：
         // 1. 文档结构: data.data 是数组
-        // 2. 扁平结构: data 本身是数组 (虽然类型定义里有 pagination，但以防万一)
+        // 2. 扁平结构: data 本身是数组
         const linksData = Array.isArray(res.data.data) ? res.data.data : res.data.data.data;
-        const paginationData = res.data.data.pagination || { page: 1, limit: 10, total: 0 };
+        const paginationData = res.data.data.pagination || { page: 1, limit: 8, total: 0 };
 
         if (Array.isArray(linksData)) {
           setLinks(linksData);
@@ -73,8 +73,8 @@ export function LinksManagementPage() {
   };
 
   useEffect(() => {
-    fetchLinks();
-  }, []);
+    fetchLinks(1); // 搜索条件变化时重置页码
+  }, [searchQuery]); // 监听搜索变化
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -107,25 +107,72 @@ export function LinksManagementPage() {
     }
   };
 
+  // 分页组件
+  const PaginationControls = () => {
+    const totalPages = Math.ceil(pagination.total / pagination.limit);
+    const hasNext = pagination.page < totalPages;
+    const hasPrev = pagination.page > 1;
+
+    if (pagination.total === 0) return null;
+
+    return (
+      <div className="flex items-center gap-2 bg-zinc-100/50 dark:bg-zinc-800/50 px-3 py-1 rounded-full border border-zinc-200/50 dark:border-zinc-800">
+         <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline-block mr-2">
+           共 {pagination.total} 条
+         </span>
+         <Button 
+            variant="ghost" 
+            size="icon" 
+            className="h-6 w-6 rounded-full" 
+            onClick={() => fetchLinks(pagination.page - 1)} 
+            disabled={!hasPrev}
+          >
+            <ChevronLeft className="h-3 w-3" />
+         </Button>
+         <span className="text-xs font-medium tabular-nums min-w-[3ch] text-center">
+            {pagination.page} <span className="text-muted-foreground">/</span> {totalPages || 1}
+         </span>
+         <Button 
+            variant="ghost" 
+            size="icon" 
+            className="h-6 w-6 rounded-full" 
+            onClick={() => fetchLinks(pagination.page + 1)} 
+            disabled={!hasNext}
+          >
+            <ChevronRight className="h-3 w-3" />
+         </Button>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
-      {/* 工具栏 - 优化响应式布局，防止内容被遮挡 */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs md:max-w-sm">
+      {/* 工具栏 - 包含搜索、分页、操作 */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between sticky top-0 z-10 bg-background/80 backdrop-blur-sm py-2 -mx-2 px-2 md:-mx-0 md:px-0">
+        
+        {/* 左侧：搜索 */}
+        <div className="relative w-full md:max-w-xs">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input 
             placeholder="搜索短链接..." 
-            className="pl-9" 
+            className="pl-9 h-9" 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+
+        {/* 中间：分页组件 (在移动端会换行显示) */}
+        <div className="flex justify-center md:absolute md:left-1/2 md:-translate-x-1/2">
+           <PaginationControls />
+        </div>
+
+        {/* 右侧：筛选和操作 */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {/* 按标签筛选 (占位符) */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-1 px-3">
-                标签 <ChevronDown className="h-4 w-4" />
+              <Button variant="outline" size="sm" className="gap-1 px-3 h-9">
+                标签 <ChevronDown className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -138,10 +185,9 @@ export function LinksManagementPage() {
           {/* 排序方式 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-1 px-3">
-                <span className="hidden sm:inline">排序方式</span>
-                <span className="sm:hidden">排序</span>
-                <ChevronDown className="h-4 w-4" />
+              <Button variant="outline" size="sm" className="gap-1 px-3 h-9">
+                <span className="hidden sm:inline">排序</span>
+                <ChevronDown className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -150,8 +196,8 @@ export function LinksManagementPage() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button onClick={openCreateDialog} className="gap-1">
-            <Plus className="h-4 w-4" />
+          <Button size="sm" onClick={openCreateDialog} className="gap-1 h-9">
+            <Plus className="h-3 w-3" />
             <span className="hidden sm:inline">创建链接</span>
             <span className="sm:hidden">新建</span>
           </Button>
@@ -179,47 +225,49 @@ export function LinksManagementPage() {
           </Button>
         </Card>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid gap-3">
           {links.map((link) => (
-            <Card key={link.shortCode} className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-              <CardContent className="flex items-center space-x-4 p-4">
+            <Card key={link.shortCode} className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
+              <CardContent className="flex items-center space-x-4 p-3">
                 {/* Favicon - 尝试获取网站图标 */}
                 <img
                   src={link.share?.image || `https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`}
                   alt="Favicon"
-                  className="h-8 w-8 rounded-full bg-zinc-100 object-cover"
+                  className="h-8 w-8 rounded-full bg-zinc-100 object-cover shrink-0"
                   onError={(e) => {
                     e.currentTarget.src = '/assets/favicon.svg'; // 使用本地图标作为回退
-                    e.currentTarget.className = 'h-8 w-8 rounded-full bg-zinc-100 p-1'; // 调整样式以适应默认图标
+                    e.currentTarget.className = 'h-8 w-8 rounded-full bg-zinc-100 p-1 shrink-0'; // 调整样式以适应默认图标
                   }}
                 />
                 {/* 短链接信息 */}
-                <div className="flex-1 overflow-hidden">
+                <div className="flex-1 overflow-hidden min-w-0">
                   <div className="flex items-center gap-2">
-                    <Link to={`/links/${link.shortCode}`} className="font-bold text-primary hover:underline truncate">
+                    <Link to={`/links/${link.shortCode}`} className="font-bold text-primary hover:underline truncate text-sm sm:text-base">
                       {link.shortUrl}
                     </Link>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCopy(link.shortUrl)}>
+                    <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground" onClick={() => handleCopy(link.shortUrl)}>
                       <Copy className="h-3 w-3" />
                     </Button>
-                    {link.status === 0 && <Badge variant="destructive" className="shrink-0">已失效</Badge>}
+                    {link.status === 0 && <Badge variant="destructive" className="shrink-0 text-[10px] h-5 px-1.5">失效</Badge>}
                   </div>
-                  <p className="truncate text-sm text-muted-foreground">{link.originalUrl}</p>
+                  <p className="truncate text-xs text-muted-foreground">{link.originalUrl}</p>
                 </div>
-                {/* 流量数据 */}
-                <div className="flex flex-col items-end shrink-0">
-                  <p className="text-lg font-bold">{link.clickCount || 0}</p>
-                  <p className="text-xs text-muted-foreground">总点击</p>
+                
+                {/* 桌面端显示的额外信息 */}
+                <div className="hidden md:flex flex-col items-end shrink-0 w-20">
+                  <p className="text-base font-bold">{link.clickCount || 0}</p>
+                  <p className="text-[10px] text-muted-foreground">总点击</p>
                 </div>
-                {/* 创建时间 */}
-                <div className="hidden text-right text-sm text-muted-foreground md:block shrink-0 w-24">
+                
+                <div className="hidden md:block text-right text-xs text-muted-foreground shrink-0 w-24">
                   <p>创建时间</p>
                   <p>{link.createdAt ? new Date(link.createdAt).toLocaleDateString() : '-'}</p>
                 </div>
+
                 {/* 操作 */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="shrink-0">
+                    <Button variant="ghost" size="icon" className="shrink-0 h-8 w-8">
                       <span className="sr-only">打开菜单</span>
                       <ChevronDown className="h-4 w-4" />
                     </Button>
@@ -246,26 +294,8 @@ export function LinksManagementPage() {
           ))}
         </div>
       )}
-
-      {/* 简单分页控制 (如果 total > limit) */}
-      {pagination.total > pagination.limit && (
-        <div className="flex justify-center space-x-2 mt-6">
-          <Button 
-            variant="outline" 
-            disabled={pagination.page <= 1} 
-            onClick={() => fetchLinks(pagination.page - 1)}
-          >
-            上一页
-          </Button>
-          <Button 
-            variant="outline" 
-            disabled={pagination.page * pagination.limit >= pagination.total}
-            onClick={() => fetchLinks(pagination.page + 1)}
-          >
-            下一页
-          </Button>
-        </div>
-      )}
+      
+      {/* 移除了底部的分页，改为顶部统一控制 */}
       <CreateEditLinkDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}

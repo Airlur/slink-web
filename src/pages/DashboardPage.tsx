@@ -48,7 +48,7 @@ export function DashboardPage() {
       try {
         // 1. 获取最近的短链接 (用于快捷入口和计算总数)
         // 注意：这里假设 /shortlinks/my 接口存在并支持分页
-        const linksRes = await http.get<ApiResponse<{ data: Shortlink[], pagination: { total: number } }>>('/shortlinks/my?page=1&limit=5&sort_by=created_at_desc');
+        const linksRes = await http.get<ApiResponse<{ data: Shortlink[], pagination: { total: number } }>>('/shortlinks/my?page=1&limit=4&sort_by=created_at_desc');
         
         if (linksRes.data.code === 200 && linksRes.data.data) {
           const responseData = linksRes.data.data;
@@ -155,35 +155,53 @@ export function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* 最近链接快捷入口 */}
-      <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-        <CardHeader>
-          <CardTitle className="text-lg">快捷入口 - 最近创建</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
+      {/* 最近链接快捷入口 - 改为多列卡片布局 */}
+      <div className="space-y-4">
+        <h2 className="text-lg font-semibold tracking-tight">快捷入口</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {loading ? (
-               <p className="text-sm text-muted-foreground">加载中...</p>
+               Array(4).fill(0).map((_, i) => (
+                 <Card key={i} className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50 h-[100px] animate-pulse bg-zinc-100/50 dark:bg-zinc-800/50" />
+               ))
             ) : metrics.recentLinks.length === 0 ? (
-               <p className="text-sm text-muted-foreground">暂无最近创建的链接</p>
+               <div className="col-span-full py-8 text-center text-muted-foreground text-sm">暂无最近创建的链接</div>
             ) : (
               metrics.recentLinks.map((link) => (
-                <div key={link.shortCode} className="flex items-center justify-between">
-                  <div className="overflow-hidden">
-                    <p className="font-medium truncate">{link.originalUrl}</p>
-                    <Link to={`/links/${link.shortCode}`} className="text-sm text-muted-foreground hover:underline block truncate">
-                      {link.shortUrl}
-                    </Link>
-                  </div>
-                  <Button variant="ghost" size="icon" onClick={() => handleCopy(link.shortUrl)} className="shrink-0 ml-2">
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                </div>
+                <Card key={link.shortCode} className="group relative overflow-hidden rounded-xl border-zinc-200/50 transition-all hover:border-zinc-300 dark:border-zinc-800/50 dark:hover:border-zinc-700">
+                  <CardContent className="p-4 flex flex-col justify-between h-full gap-2">
+                    <div className="space-y-1 overflow-hidden">
+                      <div className="flex items-center justify-between gap-2">
+                        <Link to={`/links/${link.shortCode}`} className="font-semibold text-sm truncate hover:underline block flex-1" title={link.shortUrl}>
+                          {link.shortUrl.replace(/^https?:\/\//, '')}
+                        </Link>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleCopy(link.shortUrl);
+                          }}
+                        >
+                          <Copy className="h-3 w-3" />
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate" title={link.originalUrl}>
+                        {link.originalUrl}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground mt-auto pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                      <span className="flex items-center gap-1">
+                         <ArrowUpRight className="h-3 w-3" /> {link.clickCount || 0} 点击
+                      </span>
+                      <span>{link.createdAt ? new Date(link.createdAt).toLocaleDateString() : '-'}</span>
+                    </div>
+                  </CardContent>
+                </Card>
               ))
             )}
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
