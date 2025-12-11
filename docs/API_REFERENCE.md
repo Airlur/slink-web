@@ -467,12 +467,12 @@
 > 管理短链接在社交媒体分享时的卡片信息（Open Graph 协议支持）
 
 ### 6.1 获取分享信息
-- **URL**: `/api/v1/shortlinks/{short_code}/share`
+- **URL**: `/api/v1/shares/{short_code}`
 - **Method**: `GET`
 - **Auth**: 🔒 需要鉴权
 
 ### 6.2 设置分享信息
-- **URL**: `/api/v1/shortlinks/{short_code}/share`
+- **URL**: `/api/v1/shares/{short_code}`
 - **Method**: `PUT`
 - **Auth**: 🔒 需要鉴权
 

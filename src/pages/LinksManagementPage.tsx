@@ -358,21 +358,14 @@ export function LinksManagementPage() {
                   </div>
                 </div>
 
-                {/* 时间信息区 */}
-                <div className="hidden lg:block text-right text-xs text-muted-foreground shrink-0 w-32 space-y-1">
-                  <div>
-                    <p className="scale-90 origin-right text-zinc-400">创建于</p>
-                    <p>{link.createdAt || link.created_at ? new Date(link.createdAt || link.created_at!).toLocaleDateString() : '-'}</p>
+                {/* 时间信息区 - 改为水平排列 */}
+                <div className="hidden xl:flex flex-col items-end justify-center gap-1 text-xs text-muted-foreground shrink-0 min-w-[200px]">
+                  <div className="flex items-center gap-3">
+                    <span title="创建时间">创建: {link.createdAt || link.created_at ? new Date(link.createdAt || link.created_at!).toLocaleDateString() : '-'}</span>
+                    <span title="过期时间" className={link.expireAt && new Date(link.expireAt) < new Date() ? "text-red-500 font-medium" : ""}>
+                      {link.expireAt ? `过期: ${new Date(link.expireAt).toLocaleDateString()}` : '永久有效'}
+                    </span>
                   </div>
-                   {/* 过期时间 */}
-                   {link.expireAt && (
-                      <div>
-                        <p className="scale-90 origin-right text-zinc-400">过期</p>
-                        <p className={new Date(link.expireAt) < new Date() ? "text-red-500" : ""}>
-                            {new Date(link.expireAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                   )}
                 </div>
 
                 <DropdownMenu>
