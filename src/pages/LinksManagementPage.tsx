@@ -29,7 +29,7 @@ export function LinksManagementPage() {
   // 数据状态
   const [links, setLinks] = useState<Shortlink[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 8, total: 0 }); // 改为每页8条
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0 }); // 每页 10 条
   const [searchQuery, setSearchQuery] = useState('');
 
   // 获取短链接列表
@@ -50,7 +50,7 @@ export function LinksManagementPage() {
         // 1. 文档结构: data.data 是数组
         // 2. 扁平结构: data 本身是数组
         const linksData = Array.isArray(res.data.data) ? res.data.data : res.data.data.data;
-        const paginationData = res.data.data.pagination || { page: 1, limit: 8, total: 0 };
+        const paginationData = res.data.data.pagination || { page: 1, limit: 10, total: 0 };
 
         if (Array.isArray(linksData)) {
           setLinks(linksData);
@@ -228,7 +228,7 @@ export function LinksManagementPage() {
         <div className="grid gap-3">
           {links.map((link) => (
             <Card key={link.shortCode} className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
-              <CardContent className="flex items-center space-x-4 p-3">
+              <CardContent className="flex items-center space-x-4 p-2">
                 {/* Favicon - 尝试获取网站图标 */}
                 <img
                   src={link.share?.image || `https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`}
