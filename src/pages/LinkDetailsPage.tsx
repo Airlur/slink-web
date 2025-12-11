@@ -87,6 +87,7 @@ export function LinkDetailsPage() {
   const [deviceData, setDeviceData] = useState([{ name: '暂无数据', value: 0 }]);
 
   // Initial Fetch (Link Info & Charts)
+  // Force update
   useEffect(() => {
     if (!shortCode) return;
 
