@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
-import { User, Mail, Calendar, Settings } from 'lucide-react';
+import { User, Mail, Calendar, Settings, Phone, Shield } from 'lucide-react';
 
 export function ProfilePage() {
   const { user } = useAuthStore();
@@ -44,10 +44,19 @@ export function ProfilePage() {
               </div>
             </div>
             <div className="flex items-center gap-2 p-3 border rounded-lg">
-              <User className="h-5 w-5 text-muted-foreground" />
+              <Phone className="h-5 w-5 text-muted-foreground" />
               <div className="space-y-0.5">
-                <p className="text-sm font-medium">用户 ID</p>
-                <p className="text-sm text-muted-foreground">{user.id}</p>
+                <p className="text-sm font-medium">手机号</p>
+                <p className="text-sm text-muted-foreground">{user.phone || '未绑定'}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 p-3 border rounded-lg">
+              <Shield className="h-5 w-5 text-muted-foreground" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium">角色权限</p>
+                <p className="text-sm text-muted-foreground">
+                  {user.role === 0 ? '管理员' : '普通用户'}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2 p-3 border rounded-lg">

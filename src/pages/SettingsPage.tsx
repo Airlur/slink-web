@@ -1,4 +1,3 @@
-// src/pages/SettingsPage.tsx
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -20,13 +19,15 @@ import { Separator } from '@/components/ui/separator';
 import { useAuthStore } from '@/store/auth';
 import http from '@/lib/http';
 import { toast } from 'sonner';
-import { type ApiResponse, type UpdateUserRequest } from '@/types/api';
+import { type ApiResponse } from '@/types/api';
+import { useNavigate } from 'react-router-dom';
 
 // 个人资料表单 Schema
 const profileSchema = z.object({
   nickname: z.string().min(2, '昵称至少2个字符').max(30, '昵称最多30个字符').optional(),
   email: z.string().email('请输入有效的邮箱').optional(),
-  // phone: z.string().optional(),
+  phone: z.string().optional(),
+  avatar: z.string().optional(),
 });
 
 // 密码修改表单 Schema
@@ -40,7 +41,8 @@ const passwordSchema = z.object({
 });
 
 export function SettingsPage() {
-  const { user, setUser } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, setUser, logout } = useAuthStore();
   
   // 个人资料 Form
   const profileForm = useForm<z.infer<typeof profileSchema>>({
@@ -48,6 +50,8 @@ export function SettingsPage() {
     defaultValues: {
       nickname: user?.nickname || '',
       email: user?.email || '',
+      phone: user?.phone || '',
+      avatar: user?.avatar || '',
     },
   });
 
@@ -64,7 +68,10 @@ export function SettingsPage() {
   const onProfileSubmit = async (values: z.infer<typeof profileSchema>) => {
     if (!user) return;
     try {
-      const res = await http.put<ApiResponse>(`/users/${user.id}`, values);
+      const res = await http.put<ApiResponse>(`/users/${user.id}`, {
+        nickname: values.nickname,
+        // email, phone, avatar 暂不支持修改，仅 nickname
+      });
       if (res.data.code === 200) {
         toast.success('个人资料已更新');
         // 更新本地 store
@@ -86,7 +93,8 @@ export function SettingsPage() {
       });
       if (res.data.code === 200) {
         toast.success('密码已修改，请重新登录');
-        // 可以在这里触发登出
+        await logout();
+        navigate('/login');
       } else {
         toast.error(res.data.message || '修改失败');
       }
@@ -124,6 +132,22 @@ export function SettingsPage() {
                 <form onSubmit={profileForm.handleSubmit(onProfileSubmit)} className="space-y-4 max-w-md">
                   <FormField
                     control={profileForm.control}
+                    name="avatar"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>头像 URL</FormLabel>
+                        <FormControl>
+                          <Input placeholder="头像链接" {...field} disabled />
+                        </FormControl>
+                        <FormDescription>
+                          暂不支持自定义上传头像。
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={profileForm.control}
                     name="nickname"
                     render={({ field }) => (
                       <FormItem>
@@ -147,6 +171,19 @@ export function SettingsPage() {
                         <FormDescription>
                           邮箱暂不支持直接修改，请联系客服。
                         </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={profileForm.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>手机号</FormLabel>
+                        <FormControl>
+                          <Input placeholder="您的手机号" {...field} disabled />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
