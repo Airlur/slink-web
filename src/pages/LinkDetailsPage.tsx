@@ -22,6 +22,7 @@ import {
 } from 'recharts';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useState, useEffect } from 'react';
+import { CreateEditLinkDialog } from '@/components/CreateEditLinkDialog';
 import http from '@/lib/http';
 import type { ApiResponse, Shortlink, StatsTrendResponse, StatsLogsResponse, AccessLog } from '@/types/api';
 
@@ -54,6 +55,7 @@ export function LinkDetailsPage() {
   const [deviceData, setDeviceData] = useState([
     { name: '暂无数据', value: 0 },
   ]);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!shortCode) return;
@@ -174,10 +176,8 @@ export function LinkDetailsPage() {
               <Button size="sm" onClick={() => handleCopy(link.shortUrl)}>
                 <Copy className="mr-2 h-4 w-4" /> 复制短链接
               </Button>
-              <Button variant="outline" size="sm" asChild>
-                <Link to={`/links/${link.shortCode}/edit`}>
-                  <Edit className="mr-2 h-4 w-4" /> 编辑
-                </Link>
+              <Button variant="outline" size="sm" onClick={() => setIsEditDialogOpen(true)}>
+                <Edit className="mr-2 h-4 w-4" /> 编辑
               </Button>
             </div>
           </div>
@@ -327,6 +327,16 @@ export function LinkDetailsPage() {
           </Tabs>
         </CardContent>
       </Card>
+      
+      <CreateEditLinkDialog
+        open={isEditDialogOpen}
+        onOpenChange={setIsEditDialogOpen}
+        editingLink={link}
+        onSuccess={() => {
+           // 刷新页面或重新获取数据
+           window.location.reload(); 
+        }}
+      />
     </div>
   );
 }

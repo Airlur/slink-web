@@ -35,7 +35,7 @@ const DashboardLayout = () => (
     <Sidebar />
     <div className="flex flex-col h-full"> {/* Remove overflow-hidden here for now, let main manage */}
       <Header />
-      <main className="flex-1 p-4 lg:p-6"> {/* Remove overflow-y-auto, let content fill */}
+      <main className="flex-1 overflow-y-auto p-4 lg:p-6">
         <Outlet />
       </main>
     </div>
