@@ -16,10 +16,24 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Copy, Plus, Search, ChevronDown, Edit, QrCode, Trash2, BarChart2, Loader2, Link as LinkIcon, ChevronLeft, ChevronRight, X, Filter } from 'lucide-react';
+import { 
+  Copy, Plus, Search, ChevronDown, Edit, QrCode, Trash2, 
+  BarChart2, Loader2, Link as LinkIcon, ChevronLeft, ChevronRight, 
+  X, Filter, ExternalLink 
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CreateEditLinkDialog } from '@/components/CreateEditLinkDialog';
 import { QRCodeDialog } from '@/components/QRCodeDialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { Shortlink, ApiResponse } from '@/types/api';
 import { toast } from 'sonner';
 import http from '@/lib/http';
@@ -32,6 +46,10 @@ export function LinksManagementPage() {
   const [isQRDialogOpen, setIsQRDialogOpen] = useState(false);
   const [qrLink, setQrLink] = useState({ url: '', shortCode: '' });
 
+  // Delete Confirm State
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [linkToDelete, setLinkToDelete] = useState<string | null>(null);
+
   // Data State
   const [links, setLinks] = useState<Shortlink[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,7 +58,7 @@ export function LinksManagementPage() {
   // Filter & Sort State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [sortOption, setSortOption] = useState('created_at_desc'); // Default sort
+  const [sortOption, setSortOption] = useState('created_at_desc');
   const [availableTags, setAvailableTags] = useState<string[]>([]);
 
   // Fetch Tags
@@ -125,14 +143,22 @@ export function LinksManagementPage() {
     fetchLinks(1);
   };
 
-  const handleDelete = async (shortCode: string) => {
-    if (!confirm('确定要删除这个短链接吗？此操作不可撤销。')) return;
+  const confirmDelete = (shortCode: string) => {
+    setLinkToDelete(shortCode);
+    setDeleteConfirmOpen(true);
+  };
+
+  const executeDelete = async () => {
+    if (!linkToDelete) return;
     try {
-      await http.delete(`/shortlinks/${shortCode}`);
+      await http.delete(`/shortlinks/${linkToDelete}`);
       toast.success('删除成功');
       fetchLinks(pagination.page);
     } catch (error: any) {
       toast.error(error.response?.data?.message || '删除失败');
+    } finally {
+      setDeleteConfirmOpen(false);
+      setLinkToDelete(null);
     }
   };
 
@@ -189,8 +215,6 @@ export function LinksManagementPage() {
     <div className="space-y-6">
       {/* Toolbar */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between sticky top-0 z-10 bg-background/80 backdrop-blur-sm py-2 -mx-2 px-2 md:-mx-0 md:px-0">
-        
-        {/* Search */}
         <div className="relative w-full md:max-w-xs">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input 
@@ -201,14 +225,11 @@ export function LinksManagementPage() {
           />
         </div>
 
-        {/* Pagination (Center) */}
         <div className="flex justify-center md:absolute md:left-1/2 md:-translate-x-1/2">
            <PaginationControls />
         </div>
 
-        {/* Actions */}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {/* Tags Filter */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant={selectedTag ? "secondary" : "outline"} size="sm" className="gap-1 px-3 h-9">
@@ -237,7 +258,6 @@ export function LinksManagementPage() {
              </Button>
           )}
 
-          {/* Sort */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="gap-1 px-3 h-9">
@@ -304,27 +324,55 @@ export function LinksManagementPage() {
                     e.currentTarget.className = 'h-8 w-8 rounded-full bg-zinc-100 p-1 shrink-0';
                   }}
                 />
+                
+                {/* 链接主体信息 */}
                 <div className="flex-1 overflow-hidden min-w-0">
                   <div className="flex items-center gap-2">
                     <Link to={`/links/${link.shortCode}`} className="font-bold text-primary hover:underline truncate text-sm sm:text-base">
                       {link.shortUrl}
                     </Link>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground" onClick={() => handleCopy(link.shortUrl)}>
-                      <Copy className="h-3 w-3" />
-                    </Button>
-                    {link.status === 0 && <Badge variant="destructive" className="shrink-0 text-[10px] h-5 px-1.5">失效</Badge>}
+                    {/* 状态 Badge */}
+                    {link.status === 1 ? (
+                       <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50 shrink-0 text-[10px] h-5 px-1.5">有效</Badge>
+                    ) : (
+                       <Badge variant="destructive" className="shrink-0 text-[10px] h-5 px-1.5">失效</Badge>
+                    )}
+                    
+                    <div className="flex items-center">
+                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground" onClick={() => handleCopy(link.shortUrl)} title="复制链接">
+                        <Copy className="h-3 w-3" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground" onClick={() => window.open(link.shortUrl, '_blank')} title="访问链接">
+                        <ExternalLink className="h-3 w-3" />
+                        </Button>
+                    </div>
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">{link.originalUrl}</p>
+                  <p className="truncate text-xs text-muted-foreground mt-0.5">{link.originalUrl}</p>
                 </div>
                 
-                <div className="hidden md:flex flex-col items-end shrink-0 w-20">
-                  <p className="text-base font-bold">{link.clickCount || 0}</p>
-                  <p className="text-[10px] text-muted-foreground">总点击</p>
+                {/* 数据统计区 */}
+                <div className="hidden md:flex flex-col items-end shrink-0 w-24 space-y-1">
+                  <div className="text-right">
+                    <p className="text-sm font-bold leading-none">{link.clickCount || 0}</p>
+                    <p className="text-[10px] text-muted-foreground">总点击</p>
+                  </div>
                 </div>
-                
-                <div className="hidden md:block text-right text-xs text-muted-foreground shrink-0 w-24">
-                  <p>创建时间</p>
-                  <p>{link.createdAt || link.created_at ? new Date(link.createdAt || link.created_at!).toLocaleDateString() : '-'}</p>
+
+                {/* 时间信息区 */}
+                <div className="hidden lg:block text-right text-xs text-muted-foreground shrink-0 w-32 space-y-1">
+                  <div>
+                    <p className="scale-90 origin-right text-zinc-400">创建于</p>
+                    <p>{link.createdAt || link.created_at ? new Date(link.createdAt || link.created_at!).toLocaleDateString() : '-'}</p>
+                  </div>
+                   {/* 过期时间 */}
+                   {link.expireAt && (
+                      <div>
+                        <p className="scale-90 origin-right text-zinc-400">过期</p>
+                        <p className={new Date(link.expireAt) < new Date() ? "text-red-500" : ""}>
+                            {new Date(link.expireAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                   )}
                 </div>
 
                 <DropdownMenu>
@@ -346,7 +394,7 @@ export function LinksManagementPage() {
                     <DropdownMenuItem onClick={() => openQRDialog(link)}>
                       <QrCode className="mr-2 h-4 w-4" /> 二维码
                     </DropdownMenuItem>
-                    <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(link.shortCode)}>
+                    <DropdownMenuItem className="text-destructive" onClick={() => confirmDelete(link.shortCode)}>
                       <Trash2 className="mr-2 h-4 w-4" /> 删除
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -369,6 +417,23 @@ export function LinksManagementPage() {
         url={qrLink.url}
         shortCode={qrLink.shortCode}
       />
+
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除？</AlertDialogTitle>
+            <AlertDialogDescription>
+              此操作将永久删除该短链接及其所有统计数据。此操作不可撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={executeDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              确认删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
