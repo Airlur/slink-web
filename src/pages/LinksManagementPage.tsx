@@ -195,12 +195,6 @@ export function LinksManagementPage() {
               <DropdownMenuItem>点击量 (最高)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-
-          <Button size="sm" onClick={openCreateDialog} className="gap-1 h-9">
-            <Plus className="h-3 w-3" />
-            <span className="hidden sm:inline">创建链接</span>
-            <span className="sm:hidden">新建</span>
-          </Button>
         </div>
       </div>
 

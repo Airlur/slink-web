@@ -25,7 +25,7 @@ export function Sidebar() {
 
   return (
     <aside className="hidden w-60 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 lg:flex">
-      <div className="flex h-14 items-center border-b border-zinc-200 px-4 dark:border-zinc-800">
+      <div className="flex h-14 items-center border-b border-zinc-200 px-4 dark:border-zinc-800 lg:h-[60px]">
         {/* 顶部: Logo + 项目名称 */}
         <Link to="/dashboard" className="flex items-center space-x-2 text-lg font-bold">
           {/* 这里可以放置实际的 Logo 组件 */}
