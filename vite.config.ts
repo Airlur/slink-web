@@ -9,4 +9,14 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  server: {
+    proxy: {
+      '/api/v1': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        // 如果后端接口不带 /api/v1 前缀，需要取消注释下面的 rewrite
+        // rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+      },
+    },
+  },
 })
