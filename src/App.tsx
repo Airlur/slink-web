@@ -33,7 +33,7 @@ const GuestRoute = () => {
 const DashboardLayout = () => (
   <div className="grid h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[240px_1fr] overflow-hidden">
     <Sidebar />
-    <div className="flex flex-col h-full"> {/* Remove overflow-hidden here for now, let main manage */}
+    <div className="flex flex-col h-full overflow-hidden"> {/* Add overflow-hidden here to constrain flex child */}
       <Header />
       <main className="flex-1 overflow-y-auto p-4 lg:p-6">
         <Outlet />
