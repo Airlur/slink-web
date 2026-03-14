@@ -64,6 +64,11 @@ function App() {
     <>
       <Toaster position="top-center" richColors />
       <Routes>
+        {/* Public Landing Route (always accessible) */}
+        <Route element={<PublicLayout />}>
+          <Route path="/landing" element={<LandingPage />} />
+        </Route>
+
         {/* Public Routes */}
         <Route element={<GuestRoute />}>
           <Route element={<PublicLayout />}>

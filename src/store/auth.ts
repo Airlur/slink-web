@@ -1,6 +1,9 @@
 // src/store/auth.ts
+import axios from 'axios';
 import { create } from 'zustand';
-import type { User } from '@/types/api'; // 添加 type 关键字修复导入报错
+import type { User } from '@/types/api';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 interface AuthState {
   accessToken: string | null;
@@ -9,11 +12,12 @@ interface AuthState {
   isAuthenticated: boolean;
   setTokens: (accessToken: string, refreshToken: string) => void;
   setUser: (user: User) => void;
+  clearAuth: () => void;
   logout: () => Promise<void>;
-  initializeAuth: () => void; // 用于在应用加载时检查本地存储
+  initializeAuth: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   refreshToken: null,
   user: null,
@@ -30,18 +34,35 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ user });
   },
 
+  clearAuth: () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    set({ accessToken: null, refreshToken: null, user: null, isAuthenticated: false });
+  },
+
   logout: async () => {
+    const accessToken = get().accessToken || localStorage.getItem('accessToken');
+
+    // Clear local auth state first to avoid route-guard races.
+    get().clearAuth();
+
+    if (!accessToken) return;
+
     try {
-      // 动态导入以避免潜在的循环依赖
-      const http = (await import('@/lib/http')).default;
-      await http.post('/users/logout');
+      await axios.post(
+        `${API_BASE_URL}/users/logout`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          timeout: 10000,
+        }
+      );
     } catch (error) {
-      console.warn('后端登出失败或网络错误', error);
-    } finally {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
-      set({ accessToken: null, refreshToken: null, user: null, isAuthenticated: false });
+      console.warn('Logout request failed, local auth already cleared.', error);
     }
   },
 
@@ -49,15 +70,20 @@ export const useAuthStore = create<AuthState>((set) => ({
     const accessToken = localStorage.getItem('accessToken');
     const refreshToken = localStorage.getItem('refreshToken');
     const userStr = localStorage.getItem('user');
-    
-    // 在真实应用中，你可能会在这里验证 token 或获取用户数据
+
     if (accessToken && refreshToken) {
-      const user = userStr ? JSON.parse(userStr) : null;
+      let user: User | null = null;
+      if (userStr) {
+        try {
+          user = JSON.parse(userStr) as User;
+        } catch {
+          localStorage.removeItem('user');
+        }
+      }
       set({ accessToken, refreshToken, user, isAuthenticated: true });
-      // TODO: 如果需要，在这里获取用户个人资料，或解码 JWT 以获取基本用户信息
     }
   },
 }));
 
-// 创建 store 时初始化认证状态
+// Initialize persisted auth state when store is created.
 useAuthStore.getState().initializeAuth();

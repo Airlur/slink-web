@@ -1,19 +1,89 @@
 // src/lib/http.ts
-import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig, type AxiosResponse } from 'axios';
+import axios, {
+  type AxiosError,
+  type AxiosInstance,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import { useAuthStore } from '@/store/auth';
+import type { ApiResponse, RefreshTokenResponse } from '@/types/api';
 
-// 优先使用环境变量中的 API 地址，默认为 /api/v1
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+
+const AUTH_BYPASS_ENDPOINTS = ['/login', '/register', '/users/token/refresh', '/users/logout'];
+const FORCE_LOGOUT_ENDPOINTS = ['/users/token/refresh', '/users/logout'];
 
 const http: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000, // 超时时间 10 秒
+  timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// 请求拦截器
+let refreshPromise: Promise<string | null> | null = null;
+let isRedirectingToLogin = false;
+
+function isSuccessCode(code?: number): boolean {
+  return code === 200 || code === 0;
+}
+
+function shouldBypassRefresh(config?: InternalAxiosRequestConfig): boolean {
+  const url = config?.url || '';
+  return AUTH_BYPASS_ENDPOINTS.some((endpoint) => url.includes(endpoint));
+}
+
+function shouldForceLogout(config?: InternalAxiosRequestConfig): boolean {
+  const url = config?.url || '';
+  return FORCE_LOGOUT_ENDPOINTS.some((endpoint) => url.includes(endpoint));
+}
+
+function clearAuthAndRedirect(): void {
+  useAuthStore.getState().clearAuth();
+
+  if (typeof window === 'undefined') return;
+  if (window.location.pathname === '/login') return;
+  if (isRedirectingToLogin) return;
+
+  isRedirectingToLogin = true;
+  window.location.replace('/login');
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = useAuthStore.getState().refreshToken || localStorage.getItem('refreshToken');
+  if (!refreshToken) return null;
+
+  try {
+    const response = await axios.post<ApiResponse<RefreshTokenResponse>>(
+      `${API_BASE_URL}/users/token/refresh`,
+      { refreshToken },
+      {
+        headers: { 'Content-Type': 'application/json' },
+        timeout: 10000,
+      }
+    );
+
+    const payload = response.data?.data;
+    if (!isSuccessCode(response.data?.code) || !payload?.accessToken || !payload?.refreshToken) {
+      return null;
+    }
+
+    useAuthStore.getState().setTokens(payload.accessToken, payload.refreshToken);
+    return payload.accessToken;
+  } catch {
+    return null;
+  }
+}
+
+function getRefreshPromise(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = refreshAccessToken().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
 http.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const token = useAuthStore.getState().accessToken || localStorage.getItem('accessToken');
@@ -22,78 +92,63 @@ http.interceptors.request.use(
     }
     return config;
   },
-  (error: AxiosError) => {
-    return Promise.reject(error);
-  }
+  (error: AxiosError) => Promise.reject(error)
 );
 
-// 简单的下划线转驼峰工具函数
-function toCamelCase(obj: any): any {
+function toCamelCase(obj: unknown): unknown {
   if (Array.isArray(obj)) {
-    return obj.map(v => toCamelCase(v));
-  } else if (obj !== null && typeof obj === 'object') {
-    return Object.keys(obj).reduce((result, key) => {
-      const camelKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase());
-      result[camelKey] = toCamelCase(obj[key]);
-      return result;
-    }, {} as any);
+    return obj.map((v) => toCamelCase(v));
   }
+
+  if (obj !== null && typeof obj === 'object') {
+    return Object.keys(obj as Record<string, unknown>).reduce((result, key) => {
+      const camelKey = key.replace(/_([a-z])/g, (_m, char: string) => char.toUpperCase());
+      (result as Record<string, unknown>)[camelKey] = toCamelCase((obj as Record<string, unknown>)[key]);
+      return result;
+    }, {} as Record<string, unknown>);
+  }
+
   return obj;
 }
 
-// 响应拦截器
 http.interceptors.response.use(
   (response: AxiosResponse) => {
-    // 自动将响应数据转换为驼峰命名，方便前端使用
     if (response.data && typeof response.data === 'object') {
       response.data = toCamelCase(response.data);
     }
     return response;
   },
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
-    // 处理 Token 过期和刷新 (401 Unauthorized)
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-      const refreshToken = useAuthStore.getState().refreshToken || localStorage.getItem('refreshToken');
-
-      if (refreshToken) {
-        try {
-          // 调用刷新 Token 接口
-          // 注意：这里使用 axios.create() 创建的新实例，避免循环拦截
-          const refreshResponse = await axios.post(`${API_BASE_URL}/users/token/refresh`, { refreshToken });
-          
-          // 根据后端接口文档 (2.3 刷新 Token)，返回结构为 { code: 200, data: { accessToken, refreshToken } }
-          // 请根据实际情况调整判断逻辑，这里 code 200 为成功
-          if (refreshResponse.data.code === 200) {
-             const { accessToken: newAccessToken, refreshToken: newRefreshToken } = refreshResponse.data.data;
-
-             // 更新 Zustand Store 和 LocalStorage
-             useAuthStore.getState().setTokens(newAccessToken, newRefreshToken);
-
-             // 更新原始请求的 Header 并重试
-             if (originalRequest.headers) {
-                originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-             }
-             return http(originalRequest);
-          } else {
-             throw new Error('刷新 Token 失败');
-          }
-        } catch (refreshError) {
-          console.error('Token 刷新失败:', refreshError);
-          useAuthStore.getState().logout(); // 清除认证状态
-          window.location.href = '/login'; // 重定向到登录页
-          return Promise.reject(refreshError);
-        }
-      } else {
-        // 没有 refresh token，直接登出
-        useAuthStore.getState().logout();
-        window.location.href = '/login';
-      }
+    if (!originalRequest || error.response?.status !== 401) {
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
+    // Skip refresh for auth endpoints themselves to prevent recursive loops.
+    if (shouldBypassRefresh(originalRequest)) {
+      if (shouldForceLogout(originalRequest)) {
+        clearAuthAndRedirect();
+      }
+      return Promise.reject(error);
+    }
+
+    if (originalRequest._retry) {
+      clearAuthAndRedirect();
+      return Promise.reject(error);
+    }
+
+    originalRequest._retry = true;
+    const newAccessToken = await getRefreshPromise();
+
+    if (!newAccessToken) {
+      clearAuthAndRedirect();
+      return Promise.reject(error);
+    }
+
+    originalRequest.headers = originalRequest.headers ?? {};
+    originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+    return http(originalRequest);
   }
 );
 
