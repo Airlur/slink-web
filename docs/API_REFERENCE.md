@@ -510,9 +510,9 @@
 - **Method**: `DELETE`
 - **Auth**: 🔒 管理员权限
 
-## 5.7 2026-03 Stats API Update
+## 5.7 2026-03 统计接口更新
 
-User aggregate analytics endpoints:
+### 用户级聚合统计接口
 - `GET /api/v1/shortlinks/stats/user/overview`
 - `GET /api/v1/shortlinks/stats/user/trend`
 - `GET /api/v1/shortlinks/stats/user/regions`
@@ -520,20 +520,65 @@ User aggregate analytics endpoints:
 - `GET /api/v1/shortlinks/stats/user/sources`
 - `GET /api/v1/shortlinks/stats/user/top-links`
 
-Supported query params for trend and aggregate analytics:
+### 趋势与聚合统计通用查询参数
 - `period=today|24h|7d|month|30d|90d|custom`
 - `granularity=hour|day|auto`
 - `start_date=YYYY-MM-DD`
 - `end_date=YYYY-MM-DD`
 
-Supported query params for shortlink detail analytics:
-- `GET /api/v1/shortlinks/{short_code}/stats/trend`: same range params as above
-- `GET /api/v1/shortlinks/{short_code}/stats/provinces`: `period/start_date/end_date`
-- `GET /api/v1/shortlinks/{short_code}/stats/cities`: `province` plus `period/start_date/end_date`
-- `GET /api/v1/shortlinks/{short_code}/stats/devices`: `dimension=device_type|os|os_version|browser` plus `period/start_date/end_date`
-- `GET /api/v1/shortlinks/{short_code}/stats/sources`: `period/start_date/end_date`
-- `GET /api/v1/shortlinks/{short_code}/stats/logs`: `page`, `limit`, `period/start_date/end_date`
+### 单链接统计接口支持的查询参数
+- `GET /api/v1/shortlinks/{short_code}/stats/trend`
+  - 支持与上面一致的时间范围参数
+- `GET /api/v1/shortlinks/{short_code}/stats/provinces`
+  - 支持 `period/start_date/end_date`
+- `GET /api/v1/shortlinks/{short_code}/stats/cities`
+  - 支持 `province` 以及 `period/start_date/end_date`
+- `GET /api/v1/shortlinks/{short_code}/stats/devices`
+  - 支持 `dimension=device_type|os|os_version|browser`
+  - 同时支持 `period/start_date/end_date`
+- `GET /api/v1/shortlinks/{short_code}/stats/sources`
+  - 支持 `period/start_date/end_date`
+- `GET /api/v1/shortlinks/{short_code}/stats/logs`
+  - 支持 `page`、`limit`、`period/start_date/end_date`
 
-Notes:
-- Logs and sources now support cross-month queries.
-- Raw log availability is still limited by backend retention policy.
+### 说明
+- 访问日志和来源统计已支持跨月查询。
+- 演示版默认关闭原始日志自动清理，但原始日志的长期可用性仍取决于后端最终的保留与归档策略。
+
+## 5.8 2026-03-15 统计二期新增接口
+
+### 新增的用户级聚合统计接口
+- `GET /api/v1/shortlinks/stats/user/dashboard-actions`
+  - 查询参数：`period`、`start_date`、`end_date`
+  - 响应字段：
+    - `expiringSoon[]`
+    - `risingLinks[]`
+    - `zeroClickLinks[]`
+- `GET /api/v1/shortlinks/stats/user/map`
+  - 查询参数：`scope=china|world`、`period`、`start_date`、`end_date`
+  - 响应示例：`{ scope, points: [{ name, value }] }`
+- `GET /api/v1/shortlinks/stats/user/source-trend`
+  - 查询参数：`period`、`start_date`、`end_date`、`granularity`、`limit`
+  - 响应示例：`{ sources, granularity, series: [{ source, points: [{ time, count }] }] }`
+- `GET /api/v1/shortlinks/stats/user/tag-performance`
+  - 查询参数：`period`、`start_date`、`end_date`、`limit`
+  - 响应示例：`[{ tag, clicks, linkCount, avgClicksPerLink }]`
+
+### 新增的单链接统计接口
+- `GET /api/v1/shortlinks/{short_code}/stats/map`
+  - 查询参数：`scope=china|world`、`period`、`start_date`、`end_date`
+  - 响应示例：`{ scope, points: [{ name, value }] }`
+- `GET /api/v1/shortlinks/{short_code}/stats/compare`
+  - 查询参数：`period`、`start_date`、`end_date`
+  - 响应字段：
+    - `rangeClicks`
+    - `accountShareRate`
+    - `rankInRange`
+    - `totalRankedLinks`
+    - `averageClicksPerLink`
+    - `versusAverageRatio`
+
+### 数据结构补充说明
+- `access_logs_YYYYMM` 现已包含 `country` 字段。
+- `stats_region_daily` 现已包含 `country` 字段。
+- 如需用历史数据演示世界地图，可先在后端执行 `backfill-country` 命令补齐旧数据的国家信息。

@@ -232,6 +232,8 @@ export interface AccessLog {
   OsVersion?: string;
   browser?: string;
   Browser?: string;
+  country?: string;
+  Country?: string;
   province?: string;
   Province?: string;
   city?: string;
@@ -254,6 +256,80 @@ export interface StatsTopLink {
 }
 
 export type StatsTopLinksResponse = StatsTopLink[];
+
+export interface DashboardExpiringLink {
+  shortCode: string;
+  originalUrl: string;
+  expireAt?: string;
+  remainingDays: number;
+  clickCount: number;
+}
+
+export interface DashboardRisingLink {
+  shortCode: string;
+  originalUrl: string;
+  currentClicks: number;
+  previousClicks: number;
+  deltaClicks: number;
+  growthRate: number;
+}
+
+export interface DashboardZeroClickLink {
+  shortCode: string;
+  originalUrl: string;
+  createdAt: string;
+  ageDays: number;
+}
+
+export interface DashboardActionsResponse {
+  expiringSoon: DashboardExpiringLink[];
+  risingLinks: DashboardRisingLink[];
+  zeroClickLinks: DashboardZeroClickLink[];
+}
+
+export interface MapStatsPoint {
+  name: string;
+  value: number;
+}
+
+export interface MapStatsResponse {
+  scope: 'china' | 'world';
+  points: MapStatsPoint[];
+}
+
+export interface SourceTrendPoint {
+  time: string;
+  count: number;
+}
+
+export interface SourceTrendSeries {
+  source: string;
+  points: SourceTrendPoint[];
+}
+
+export interface SourceTrendResponse {
+  sources: string[];
+  granularity: TrendGranularity;
+  series: SourceTrendSeries[];
+}
+
+export interface TagPerformanceItem {
+  tag: string;
+  clicks: number;
+  linkCount: number;
+  avgClicksPerLink: number;
+}
+
+export type TagPerformanceResponse = TagPerformanceItem[];
+
+export interface ShortlinkCompareResponse {
+  rangeClicks: number;
+  accountShareRate: number;
+  rankInRange: number;
+  totalRankedLinks: number;
+  averageClicksPerLink: number;
+  versusAverageRatio: number;
+}
 
 export interface SetShareInfoRequest {
   shareTitle?: string;

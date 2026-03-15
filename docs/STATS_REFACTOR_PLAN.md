@@ -28,7 +28,7 @@
 
 ### 仍在 backlog
 
-- 访问地图暂未开始。推荐后续使用 `Apache ECharts + geojson`，当前 `Recharts` 不适合做地图承载。
+- 访问地图已接入 `Analytics` 与 `LinkDetails`，当前 backlog 主要是世界地图真实数据联调、名称对齐与按需拆包优化。
 - 日志筛选、导出、同比/环比说明仍属于增强项，不影响当前演示主路径。
 
 ## 当前问题
@@ -235,7 +235,7 @@
 - 访问日志跨月分页。
 - `AnalyticsPage` 由占位页改成真实页面，或临时隐藏。
 
-## 2026-03-14 UI / Auth Follow-up
+## 2026-03-14 UI / Auth 补充
 
 ### 本轮已完成
 - 链接详情页访问日志分页已移到卡片头部右侧，不再单独占一整行。
@@ -246,7 +246,7 @@
 - 后端 logout 已修正为按 userID 删除 refresh token key，避免退出后 refresh token 未被正确失效。
 
 ### 当前 backlog
-- 访问地图仍未开始。建议继续按 `Apache ECharts + geojson` 方案推进，不建议强行用 `Recharts` 做地图承载。
+- 访问地图已接入，当前主要待补真实数据联调、国家名称映射校验与地图资源按需拆包。
 - Dashboard 与 Analytics 的定位保持区分：
   - Dashboard 负责运营总览、异常提醒、快捷入口、近期动作。
   - Analytics 负责跨所有短链接的聚合分析与分布洞察。
@@ -270,3 +270,29 @@
   - Dashboard 保持轻量总览与运营动作。
   - Analytics 保持跨全部链接的聚合洞察与分布分析。
   - 下一阶段优先补 Dashboard 的“即将过期 / 增长最快 / 零点击链接”三类运营卡片。
+
+## 2026-03-15 二期交付
+
+### 本轮已完成
+- Dashboard 已接入运营动作卡片，后端接口为 `GET /shortlinks/stats/user/dashboard-actions`。
+  - `expiringSoon`
+  - `risingLinks`
+  - `zeroClickLinks`
+- Analytics 在保留原有聚合模块的基础上，新增：
+  - 地域卡片视图切换：`列表 / 中国地图 / 世界地图`
+  - 来源趋势图：`GET /shortlinks/stats/user/source-trend`
+  - 标签表现分析：`GET /shortlinks/stats/user/tag-performance`
+- 链接详情页继续保留单链接统计，并新增：
+  - 地域卡片视图切换：`列表 / 中国地图 / 世界地图`
+  - 单链接与账号整体对比 KPI：`GET /shortlinks/{code}/stats/compare`
+- 地图渲染已固定为 `Apache ECharts + geojson`，普通趋势图、环图、排行图仍继续使用 `Recharts`。
+- 后端 schema 与写入链路已支持 `country` 字段，并提供了一次性历史回填命令 `cmd/backfill-country`。
+
+### 已验证
+- 前端：`npm run build`
+- 后端：`go test ./...`
+
+### 后续 backlog
+- 使用真实多国家访问数据做世界地图联调，校验国家名称映射与显示效果。
+- 视需要对 `ECharts` 与地图资源做按需拆包，降低前端生产包体积。
+- 更高阶的 BI 能力仍属于增强项，不是当前面试演示的必需项。

@@ -32,6 +32,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useEffect, useMemo, useState } from 'react';
 import { CreateEditLinkDialog } from '@/components/CreateEditLinkDialog';
 import { SourceIdentity, getSourceDisplay } from '@/components/SourceIdentity';
+import { StatsGeoMap, hasRenderableMapPoint } from '@/components/StatsGeoMap';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
@@ -40,7 +41,8 @@ import http from '@/lib/http';
 import { buildStatsRangeParams, DEFAULT_STATS_RANGE, getStatsRangeLabel, normalizeTrendSeries, type StatsRangeValue } from '@/lib/stats';
 import type { 
   ApiResponse, Shortlink, StatsShortlinkTrendResponse, StatsLogsResponse, AccessLog,
-  StatsGeoResponse, StatsDeviceResponse, StatsSourcesResponse, DeviceDimension, StatsShortlinkOverviewResponse
+  StatsGeoResponse, StatsDeviceResponse, StatsSourcesResponse, DeviceDimension, StatsShortlinkOverviewResponse,
+  MapStatsResponse, ShortlinkCompareResponse
 } from '@/types/api';
 import html2canvas from 'html2canvas';
 
@@ -59,6 +61,8 @@ const FacebookIcon = () => (
 );
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#AF19FF', '#8884d8'];
+
+type GeoView = 'list' | 'china' | 'world';
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
@@ -80,6 +84,10 @@ const getHost = (url: string) => {
   }
 };
 
+const formatPercent = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+const formatRatio = (value: number) => `${value.toFixed(1)}x`;
+
 export function LinkDetailsPage() {
   const { shortCode } = useParams<{ shortCode: string }>();
   const navigate = useNavigate();
@@ -95,6 +103,10 @@ export function LinkDetailsPage() {
   const [cityData, setCityData] = useState<{name: string, value: number}[]>([]);
   const [deviceData, setDeviceData] = useState<{name: string, value: number}[]>([]);
   const [sourceData, setSourceData] = useState<{name: string, value: number}[]>([]);
+  const [chinaMapData, setChinaMapData] = useState<MapStatsResponse['points']>([]);
+  const [worldMapData, setWorldMapData] = useState<MapStatsResponse['points']>([]);
+  const [compare, setCompare] = useState<ShortlinkCompareResponse | null>(null);
+  const [compareLoading, setCompareLoading] = useState(true);
 
   // Logs State
   const [logs, setLogs] = useState<AccessLog[]>([]);
@@ -103,6 +115,7 @@ export function LinkDetailsPage() {
 
   // UI States
   const [range, setRange] = useState<StatsRangeValue>(DEFAULT_STATS_RANGE);
+  const [geoView, setGeoView] = useState<GeoView>('list');
   const [selectedProvince, setSelectedProvince] = useState('');
   const [deviceDimension, setDeviceDimension] = useState<DeviceDimension>('device_type');
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -117,6 +130,18 @@ export function LinkDetailsPage() {
       })),
     [deviceData, totalDeviceVisits]
   );
+  const chinaFallbackData = useMemo(
+    () =>
+      geoData
+        .filter((item) => hasRenderableMapPoint('china', item.name))
+        .map((item) => ({
+          name: item.name,
+          value: item.value,
+        })),
+    [geoData]
+  );
+  const effectiveChinaMapData = chinaMapData.length > 0 ? chinaMapData : chinaFallbackData;
+  const isChinaMapFallbackActive = chinaMapData.length === 0 && chinaFallbackData.length > 0;
 
   // Initial Fetch (Link Info)
   useEffect(() => {
@@ -172,8 +197,9 @@ export function LinkDetailsPage() {
 
     const fetchStats = async () => {
       setStatsLoading(true);
+      setCompareLoading(true);
       try {
-        const [trendRes, geoRes, sourceRes, deviceRes] = await Promise.all([
+        const [trendRes, geoRes, sourceRes, deviceRes, chinaMapRes, worldMapRes, compareRes] = await Promise.allSettled([
           http.get<ApiResponse<StatsShortlinkTrendResponse>>(`/shortlinks/${shortCode}/stats/trend`, {
             params: buildStatsRangeParams(range, true)
           }),
@@ -185,27 +211,66 @@ export function LinkDetailsPage() {
           }),
           http.get<ApiResponse<StatsDeviceResponse>>(`/shortlinks/${shortCode}/stats/devices`, {
             params: { ...buildStatsRangeParams(range), dimension: deviceDimension }
+          }),
+          http.get<ApiResponse<MapStatsResponse>>(`/shortlinks/${shortCode}/stats/map`, {
+            params: { ...buildStatsRangeParams(range), scope: 'china' }
+          }),
+          http.get<ApiResponse<MapStatsResponse>>(`/shortlinks/${shortCode}/stats/map`, {
+            params: { ...buildStatsRangeParams(range), scope: 'world' }
+          }),
+          http.get<ApiResponse<ShortlinkCompareResponse>>(`/shortlinks/${shortCode}/stats/compare`, {
+            params: buildStatsRangeParams(range)
           })
         ]);
 
-        if (trendRes.data.code === 200 && trendRes.data.data) {
-          setTrendData(normalizeTrendSeries(trendRes.data.data));
+        if (trendRes.status === 'fulfilled' && trendRes.value.data.code === 200 && trendRes.value.data.data) {
+          setTrendData(normalizeTrendSeries(trendRes.value.data.data));
+        } else {
+          setTrendData([]);
         }
-        if (geoRes.data.code === 200 && geoRes.data.data) {
-          const provinces = geoRes.data.data;
+
+        if (geoRes.status === 'fulfilled' && geoRes.value.data.code === 200 && geoRes.value.data.data) {
+          const provinces = geoRes.value.data.data;
           setGeoData(provinces);
           setSelectedProvince((current) => current && provinces.some((item) => item.name === current) ? current : (provinces[0]?.name ?? ''));
+        } else {
+          setGeoData([]);
+          setSelectedProvince('');
         }
-        if (sourceRes.data.code === 200 && sourceRes.data.data) {
-          setSourceData(sourceRes.data.data);
+
+        if (sourceRes.status === 'fulfilled' && sourceRes.value.data.code === 200 && sourceRes.value.data.data) {
+          setSourceData(sourceRes.value.data.data);
+        } else {
+          setSourceData([]);
         }
-        if (deviceRes.data.code === 200 && deviceRes.data.data) {
-          setDeviceData(deviceRes.data.data);
+
+        if (deviceRes.status === 'fulfilled' && deviceRes.value.data.code === 200 && deviceRes.value.data.data) {
+          setDeviceData(deviceRes.value.data.data);
+        } else {
+          setDeviceData([]);
         }
+
+        setChinaMapData(
+          chinaMapRes.status === 'fulfilled' && chinaMapRes.value.data.code === 200 ? (chinaMapRes.value.data.data?.points ?? []) : []
+        );
+        setWorldMapData(
+          worldMapRes.status === 'fulfilled' && worldMapRes.value.data.code === 200 ? (worldMapRes.value.data.data?.points ?? []) : []
+        );
+        setCompare(
+          compareRes.status === 'fulfilled' && compareRes.value.data.code === 200 ? (compareRes.value.data.data ?? null) : null
+        );
       } catch (e) {
         console.warn('Stats fetch failed', e);
+        setTrendData([]);
+        setGeoData([]);
+        setSourceData([]);
+        setDeviceData([]);
+        setChinaMapData([]);
+        setWorldMapData([]);
+        setCompare(null);
       } finally {
         setStatsLoading(false);
+        setCompareLoading(false);
       }
     };
 
@@ -445,14 +510,43 @@ export function LinkDetailsPage() {
                 <p className="mt-2 text-xl font-semibold">{overviewLoading ? '-' : overview?.clicksToday ?? 0}</p>
               </div>
               <div className="rounded-xl border bg-card p-4">
-                <p className="text-xs text-muted-foreground">Top 区域</p>
+                <p className="text-xs text-muted-foreground">热门地区</p>
                 <p className="mt-2 text-xl font-semibold">{overviewLoading ? '-' : overview?.topRegion || '暂无数据'}</p>
               </div>
               <div className="rounded-xl border bg-card p-4">
-                <p className="text-xs text-muted-foreground">Top 来源</p>
+                <p className="text-xs text-muted-foreground">热门来源</p>
                 <p className="mt-2 truncate text-xl font-semibold">
                   {overviewLoading ? '-' : overview?.topSource ? getSourceDisplay(overview.topSource).label : '暂无数据'}
                 </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border bg-muted/10 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold">表现对比</p>
+                  <p className="text-xs text-muted-foreground">{getStatsRangeLabel(range)} 相对当前账号整体表现</p>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
+                <div className="rounded-lg bg-background px-4 py-3">
+                  <p className="text-xs text-muted-foreground">本周期点击</p>
+                  <p className="mt-2 text-xl font-semibold">{compareLoading ? '-' : compare?.rangeClicks ?? 0}</p>
+                </div>
+                <div className="rounded-lg bg-background px-4 py-3">
+                  <p className="text-xs text-muted-foreground">占账号总点击比</p>
+                  <p className="mt-2 text-xl font-semibold">{compareLoading ? '-' : compare ? formatPercent(compare.accountShareRate) : '0.0%'}</p>
+                </div>
+                <div className="rounded-lg bg-background px-4 py-3">
+                  <p className="text-xs text-muted-foreground">本周期排名</p>
+                  <p className="mt-2 text-xl font-semibold">
+                    {compareLoading ? '-' : compare ? `${compare.rankInRange} / ${compare.totalRankedLinks}` : '-'}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-background px-4 py-3">
+                  <p className="text-xs text-muted-foreground">相对平均表现</p>
+                  <p className="mt-2 text-xl font-semibold">{compareLoading ? '-' : compare ? formatRatio(compare.versusAverageRatio) : '0.0x'}</p>
+                </div>
               </div>
             </div>
           </div>
@@ -639,17 +733,26 @@ export function LinkDetailsPage() {
         {/* 左列：地理分布 & 来源 */}
         <div className="space-y-6">
           <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-            <CardHeader>
-              <CardTitle>地理分布</CardTitle>
-              <CardDescription>点击最多的省份与城市</CardDescription>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <CardTitle>地理分布</CardTitle>
+                <CardDescription>{geoView === 'list' ? '点击最多的省份与城市' : `${getStatsRangeLabel(range)} 地图视图`}</CardDescription>
+              </div>
+              <Tabs value={geoView} onValueChange={(value) => setGeoView(value as GeoView)} className="w-full sm:w-[240px]">
+                <TabsList className="grid h-8 w-full grid-cols-3">
+                  <TabsTrigger value="list" className="text-xs">列表</TabsTrigger>
+                  <TabsTrigger value="china" className="text-xs">中国地图</TabsTrigger>
+                  <TabsTrigger value="world" className="text-xs">世界地图</TabsTrigger>
+                </TabsList>
+              </Tabs>
             </CardHeader>
             <CardContent>
               {statsLoading ? (
                 <div className="text-sm text-muted-foreground">加载地理数据...</div>
-              ) : geoData.length > 0 ? (
+              ) : geoView === 'list' && geoData.length > 0 ? (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Top Province</p>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">热门省份</p>
                     {geoData.slice(0, 6).map((item, index) => (
                       <button
                         key={item.name}
@@ -661,7 +764,7 @@ export function LinkDetailsPage() {
                       >
                         <span className="flex items-center gap-2">
                           <span className="text-xs opacity-70">{index + 1}</span>
-                          {item.name || 'Unknown'}
+                          {item.name || '未知'}
                         </span>
                         <span className="font-mono">{item.value}</span>
                       </button>
@@ -672,12 +775,12 @@ export function LinkDetailsPage() {
 
                   <div className="space-y-2">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      {selectedProvince ? `${selectedProvince} 城市分布` : 'Top Cities'}
+                      {selectedProvince ? `${selectedProvince} 城市分布` : '热门城市'}
                     </p>
                     {cityData.length > 0 ? (
                       cityData.slice(0, 6).map((item) => (
                         <div key={item.name} className="flex items-center justify-between rounded-lg bg-muted/20 px-3 py-2 text-sm">
-                          <span>{item.name || 'Unknown'}</span>
+                          <span>{item.name || '未知'}</span>
                           <span className="font-mono text-muted-foreground">{item.value}</span>
                         </div>
                       ))
@@ -685,6 +788,20 @@ export function LinkDetailsPage() {
                       <div className="rounded-lg bg-muted/20 px-3 py-4 text-sm text-muted-foreground">当前省份暂无城市明细</div>
                     )}
                   </div>
+                </div>
+              ) : geoView !== 'list' ? (
+                <div className="space-y-3">
+                  <StatsGeoMap
+                    scope={geoView === 'china' ? 'china' : 'world'}
+                    points={geoView === 'china' ? effectiveChinaMapData : worldMapData}
+                    height={360}
+                    emptyText={geoView === 'china' ? '当前范围内暂无中国地图数据' : '当前范围内暂无世界地图数据'}
+                  />
+                  {geoView === 'china' && isChinaMapFallbackActive ? (
+                    <p className="text-xs text-muted-foreground">
+                      当前中国地图使用省份排行做兜底展示，待 `country` 补数完成后会自动切回真实地图点位。
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <div className="h-[200px] flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
@@ -697,7 +814,7 @@ export function LinkDetailsPage() {
           <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
             <CardHeader>
               <CardTitle>来源分析</CardTitle>
-              <CardDescription>{getStatsRangeLabel(range)} Top Sources</CardDescription>
+              <CardDescription>{getStatsRangeLabel(range)} 热门来源</CardDescription>
             </CardHeader>
             <CardContent>
                {statsLoading ? (
@@ -794,7 +911,7 @@ export function LinkDetailsPage() {
                             className="h-2.5 w-2.5 rounded-full"
                             style={{ backgroundColor: COLORS[index % COLORS.length] }}
                           />
-                          <span className="truncate">{item.name || 'Unknown'}</span>
+                          <span className="truncate">{item.name || '未知'}</span>
                         </div>
                         <div className="text-right">
                           <p className="font-mono text-xs text-muted-foreground">{item.percent}%</p>
@@ -876,8 +993,8 @@ export function LinkDetailsPage() {
                       <TableCell className="whitespace-nowrap">{log.deviceType || log.DeviceType}</TableCell>
                       <TableCell className="whitespace-nowrap">{log.osVersion || log.OsVersion}</TableCell>
                       <TableCell className="whitespace-nowrap">{log.browser || log.Browser}</TableCell>
-                      <TableCell className="whitespace-nowrap">{log.province || log.Province || 'Unknown'}</TableCell>
-                      <TableCell className="whitespace-nowrap">{log.city || log.City || 'Unknown'}</TableCell>
+                      <TableCell className="whitespace-nowrap">{log.province || log.Province || '未知'}</TableCell>
+                      <TableCell className="whitespace-nowrap">{log.city || log.City || '未知'}</TableCell>
                       <TableCell className="whitespace-nowrap">{log.channel || log.Channel || 'Direct'}</TableCell>
                       <TableCell className="font-mono text-xs whitespace-nowrap">
                         {(log.accessedAt || log.AccessedAt) ? new Date(log.accessedAt || log.AccessedAt!).toLocaleString() : '-'}

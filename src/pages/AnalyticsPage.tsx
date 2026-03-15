@@ -1,16 +1,34 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, Globe, Globe2, Link2, Loader2, Monitor, MousePointerClick, TrendingUp } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 
-import { SourceIdentity } from '@/components/SourceIdentity';
+import { SourceIdentity, getSourceDisplay } from '@/components/SourceIdentity';
+import { StatsGeoMap, hasRenderableMapPoint } from '@/components/StatsGeoMap';
 import { StatsRangePicker } from '@/components/StatsRangePicker';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import http from '@/lib/http';
 import {
-  buildStatsRangeParams,
   DEFAULT_STATS_RANGE,
+  buildStatsRangeParams,
+  formatTrendAxisLabel,
   getStatsRangeLabel,
   normalizeTrendSeries,
   sumTrendSeries,
@@ -20,20 +38,39 @@ import {
 import type {
   ApiResponse,
   DeviceDimension,
+  MapStatsResponse,
+  SourceTrendResponse,
   StatsDeviceResponse,
   StatsGeoResponse,
   StatsSourcesResponse,
   StatsTopLinksResponse,
   StatsUserOverviewResponse,
   StatsUserTrendResponse,
+  TagPerformanceResponse,
 } from '@/types/api';
 
 const COLORS = ['#111827', '#2563eb', '#0f766e', '#d97706', '#dc2626', '#7c3aed'];
+const TAG_COLORS = ['#111827', '#2563eb', '#0f766e', '#d97706', '#dc2626', '#94a3b8'];
 
 type ChartDatum = {
   name: string;
   value: number;
   [key: string]: string | number;
+};
+
+type GeoView = 'list' | 'china' | 'world';
+
+type SourceTrendChartRow = {
+  key: string;
+  label: string;
+  [key: string]: string | number;
+};
+
+type SourceTrendLine = {
+  dataKey: string;
+  label: string;
+  source: string;
+  color: string;
 };
 
 const ChartTooltip = ({ active, payload, label }: any) => {
@@ -44,7 +81,9 @@ const ChartTooltip = ({ active, payload, label }: any) => {
   return (
     <div className="rounded-md border border-zinc-700 bg-zinc-900 p-2 text-sm text-white shadow-lg">
       <p className="font-bold">{label}</p>
-      <p className="text-zinc-300">{`点击量: ${payload[0].value}`}</p>
+      {payload.map((entry: any) => (
+        <p key={entry.dataKey} className="text-zinc-300">{`${entry.name}: ${entry.value}`}</p>
+      ))}
     </div>
   );
 };
@@ -59,6 +98,7 @@ const getHost = (url: string) => {
 
 export function AnalyticsPage() {
   const [range, setRange] = useState<StatsRangeValue>(DEFAULT_STATS_RANGE);
+  const [geoView, setGeoView] = useState<GeoView>('list');
   const [deviceDimension, setDeviceDimension] = useState<DeviceDimension>('device_type');
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<StatsUserOverviewResponse | null>(null);
@@ -68,6 +108,10 @@ export function AnalyticsPage() {
   const [sourceData, setSourceData] = useState<StatsSourcesResponse>([]);
   const [deviceData, setDeviceData] = useState<StatsDeviceResponse>([]);
   const [topLinks, setTopLinks] = useState<StatsTopLinksResponse>([]);
+  const [chinaMapData, setChinaMapData] = useState<MapStatsResponse['points']>([]);
+  const [worldMapData, setWorldMapData] = useState<MapStatsResponse['points']>([]);
+  const [sourceTrend, setSourceTrend] = useState<SourceTrendResponse | null>(null);
+  const [tagPerformance, setTagPerformance] = useState<TagPerformanceResponse>([]);
   const [selectedProvince, setSelectedProvince] = useState('');
   const [cityScope, setCityScope] = useState<'province' | 'global'>('province');
 
@@ -75,7 +119,18 @@ export function AnalyticsPage() {
     const fetchAnalytics = async () => {
       setLoading(true);
 
-      const [overviewRes, trendRes, regionRes, sourceRes, deviceRes, topLinksRes] = await Promise.allSettled([
+      const [
+        overviewRes,
+        trendRes,
+        regionRes,
+        sourceRes,
+        deviceRes,
+        topLinksRes,
+        chinaMapRes,
+        worldMapRes,
+        sourceTrendRes,
+        tagPerformanceRes,
+      ] = await Promise.allSettled([
         http.get<ApiResponse<StatsUserOverviewResponse>>('/shortlinks/stats/user/overview'),
         http.get<ApiResponse<StatsUserTrendResponse>>('/shortlinks/stats/user/trend', {
           params: buildStatsRangeParams(range, true),
@@ -98,19 +153,38 @@ export function AnalyticsPage() {
             limit: 5,
           },
         }),
+        http.get<ApiResponse<MapStatsResponse>>('/shortlinks/stats/user/map', {
+          params: {
+            ...buildStatsRangeParams(range),
+            scope: 'china',
+          },
+        }),
+        http.get<ApiResponse<MapStatsResponse>>('/shortlinks/stats/user/map', {
+          params: {
+            ...buildStatsRangeParams(range),
+            scope: 'world',
+          },
+        }),
+        http.get<ApiResponse<SourceTrendResponse>>('/shortlinks/stats/user/source-trend', {
+          params: {
+            ...buildStatsRangeParams(range, true),
+            limit: 5,
+          },
+        }),
+        http.get<ApiResponse<TagPerformanceResponse>>('/shortlinks/stats/user/tag-performance', {
+          params: {
+            ...buildStatsRangeParams(range),
+            limit: 8,
+          },
+        }),
       ]);
 
-      if (overviewRes.status === 'fulfilled' && overviewRes.value.data.code === 200) {
-        setOverview(overviewRes.value.data.data);
-      } else {
-        setOverview(null);
-      }
-
-      if (trendRes.status === 'fulfilled' && trendRes.value.data.code === 200) {
-        setTrendData(normalizeTrendSeries(trendRes.value.data.data?.trend ?? []));
-      } else {
-        setTrendData([]);
-      }
+      setOverview(overviewRes.status === 'fulfilled' && overviewRes.value.data.code === 200 ? overviewRes.value.data.data : null);
+      setTrendData(
+        trendRes.status === 'fulfilled' && trendRes.value.data.code === 200
+          ? normalizeTrendSeries(trendRes.value.data.data?.trend ?? [])
+          : []
+      );
 
       if (regionRes.status === 'fulfilled' && regionRes.value.data.code === 200) {
         const provinces = regionRes.value.data.data ?? [];
@@ -123,23 +197,17 @@ export function AnalyticsPage() {
         setSelectedProvince('');
       }
 
-      if (sourceRes.status === 'fulfilled' && sourceRes.value.data.code === 200) {
-        setSourceData(sourceRes.value.data.data ?? []);
-      } else {
-        setSourceData([]);
-      }
-
-      if (deviceRes.status === 'fulfilled' && deviceRes.value.data.code === 200) {
-        setDeviceData(deviceRes.value.data.data ?? []);
-      } else {
-        setDeviceData([]);
-      }
-
-      if (topLinksRes.status === 'fulfilled' && topLinksRes.value.data.code === 200) {
-        setTopLinks(topLinksRes.value.data.data ?? []);
-      } else {
-        setTopLinks([]);
-      }
+      setSourceData(sourceRes.status === 'fulfilled' && sourceRes.value.data.code === 200 ? (sourceRes.value.data.data ?? []) : []);
+      setDeviceData(deviceRes.status === 'fulfilled' && deviceRes.value.data.code === 200 ? (deviceRes.value.data.data ?? []) : []);
+      setTopLinks(topLinksRes.status === 'fulfilled' && topLinksRes.value.data.code === 200 ? (topLinksRes.value.data.data ?? []) : []);
+      setChinaMapData(chinaMapRes.status === 'fulfilled' && chinaMapRes.value.data.code === 200 ? (chinaMapRes.value.data.data?.points ?? []) : []);
+      setWorldMapData(worldMapRes.status === 'fulfilled' && worldMapRes.value.data.code === 200 ? (worldMapRes.value.data.data?.points ?? []) : []);
+      setSourceTrend(
+        sourceTrendRes.status === 'fulfilled' && sourceTrendRes.value.data.code === 200 ? (sourceTrendRes.value.data.data ?? null) : null
+      );
+      setTagPerformance(
+        tagPerformanceRes.status === 'fulfilled' && tagPerformanceRes.value.data.code === 200 ? (tagPerformanceRes.value.data.data ?? []) : []
+      );
 
       setLoading(false);
     };
@@ -205,16 +273,81 @@ export function AnalyticsPage() {
   );
   const citySectionTitle = cityScope === 'province' && selectedProvince ? `${selectedProvince} 城市分布` : '全局热门城市';
   const cityEmptyText =
-    cityScope === 'province' && selectedProvince ? '当前省份暂无城市明细，已尝试按省份聚合查询' : '当前范围内暂无可展示的城市数据';
+    cityScope === 'province' && selectedProvince ? '当前省份暂无城市明细' : '当前范围内暂无可展示的城市数据';
   const cityHintText =
     cityScope === 'global' && selectedProvince ? `${selectedProvince} 暂无城市明细，已回退显示当前范围的全局热门城市` : null;
+
+  const sourceTrendSeries = useMemo<SourceTrendLine[]>(() => {
+    return (sourceTrend?.series ?? []).map((series, index) => ({
+      dataKey: `series_${index}`,
+      label: getSourceDisplay(series.source).label,
+      source: series.source,
+      color: COLORS[index % COLORS.length],
+    }));
+  }, [sourceTrend]);
+
+  const sourceTrendRows = useMemo<SourceTrendChartRow[]>(() => {
+    if (!sourceTrend) {
+      return [];
+    }
+
+    const rowMap = new Map<string, SourceTrendChartRow>();
+    sourceTrend.series.forEach((series, index) => {
+      const dataKey = `series_${index}`;
+      series.points.forEach((point) => {
+        const existing = rowMap.get(point.time) ?? {
+          key: point.time,
+          label: formatTrendAxisLabel(point.time),
+        };
+        existing[dataKey] = point.count;
+        rowMap.set(point.time, existing);
+      });
+    });
+
+    return Array.from(rowMap.values()).sort((a, b) => {
+      const aTime = new Date(a.key).getTime();
+      const bTime = new Date(b.key).getTime();
+      return aTime - bTime;
+    });
+  }, [sourceTrend]);
+
+  const tagChartData = useMemo(
+    () =>
+      tagPerformance.map((item) => ({
+        name: item.tag || '未分类',
+        clicks: item.clicks,
+        avg: Number(item.avgClicksPerLink.toFixed(1)),
+        linkCount: item.linkCount,
+      })),
+    [tagPerformance]
+  );
+  const chinaFallbackData = useMemo(
+    () =>
+      regionData
+        .filter((item) => hasRenderableMapPoint('china', item.name))
+        .map((item) => ({
+          name: item.name,
+          value: item.value,
+        })),
+    [regionData]
+  );
+  const effectiveChinaMapData = chinaMapData.length > 0 ? chinaMapData : chinaFallbackData;
+  const isChinaMapFallbackActive = chinaMapData.length === 0 && chinaFallbackData.length > 0;
+  const tagBreakdown = useMemo(
+    () =>
+      tagPerformance.slice(0, 5).map((item, index) => ({
+        ...item,
+        color: TAG_COLORS[index % TAG_COLORS.length],
+      })),
+    [tagPerformance]
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-lg font-medium">数据统计</h3>
-          <p className="text-sm text-muted-foreground">查看所有短链接的聚合分析、地域分布与表现排行。</p>
+          <p className="text-sm text-muted-foreground">查看所有短链接的聚合分析、地域地图、来源趋势与标签表现。</p>
         </div>
         <StatsRangePicker value={range} onChange={setRange} />
       </div>
@@ -222,7 +355,7 @@ export function AnalyticsPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card className="rounded-xl border-zinc-200/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">所选范围点击</CardTitle>
+            <CardTitle className="text-sm font-medium">范围内点击</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -238,7 +371,7 @@ export function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{loading ? '-' : overview?.clicksToday ?? 0}</div>
-            <p className="text-xs text-muted-foreground">所有短链接今日点击汇总</p>
+            <p className="text-xs text-muted-foreground">当前账号下所有短链接的今日点击汇总</p>
           </CardContent>
         </Card>
 
@@ -249,7 +382,7 @@ export function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{loading ? '-' : overview?.totalLinks ?? 0}</div>
-            <p className="text-xs text-muted-foreground">当前账号下的短链接总数</p>
+            <p className="text-xs text-muted-foreground">当前账号下的短链接数量</p>
           </CardContent>
         </Card>
 
@@ -267,7 +400,7 @@ export function AnalyticsPage() {
 
       <Card className="rounded-xl border-zinc-200/50">
         <CardHeader>
-          <CardTitle>整体流量趋势</CardTitle>
+          <CardTitle>聚合流量趋势</CardTitle>
           <CardDescription>{getStatsRangeLabel(range)}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -290,81 +423,103 @@ export function AnalyticsPage() {
                   <XAxis dataKey="label" stroke="#71717a" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis stroke="#71717a" fontSize={12} tickLine={false} axisLine={false} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Area type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={2} fill="url(#analyticsTrendFill)" />
+                  <Area type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={2} fill="url(#analyticsTrendFill)" name="点击量" />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center rounded-lg bg-zinc-50 text-muted-foreground">
-                当前范围内暂无趋势数据
-              </div>
+              <div className="flex h-full items-center justify-center rounded-lg bg-zinc-50 text-muted-foreground">当前范围内暂无趋势数据</div>
             )}
           </div>
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[1.15fr_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.18fr)_minmax(360px,0.92fr)] xl:items-start">
         <div className="space-y-6">
           <Card className="rounded-xl border-zinc-200/50">
-            <CardHeader>
-              <CardTitle>地域分布</CardTitle>
-              <CardDescription>{getStatsRangeLabel(range)} 省份与城市</CardDescription>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <CardTitle>地域分布</CardTitle>
+                <CardDescription>{geoView === 'list' ? `${getStatsRangeLabel(range)} 省份与城市` : `${getStatsRangeLabel(range)} 地图视图`}</CardDescription>
+              </div>
+              <Tabs value={geoView} onValueChange={(value) => setGeoView(value as GeoView)} className="w-full sm:w-[240px]">
+                <TabsList className="grid h-8 w-full grid-cols-3">
+                  <TabsTrigger value="list" className="text-xs">列表</TabsTrigger>
+                  <TabsTrigger value="china" className="text-xs">中国地图</TabsTrigger>
+                  <TabsTrigger value="world" className="text-xs">世界地图</TabsTrigger>
+                </TabsList>
+              </Tabs>
             </CardHeader>
             <CardContent>
               {loading ? (
-                <div className="text-sm text-muted-foreground">加载地域数据...</div>
-              ) : regionData.length > 0 ? (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    {regionData.slice(0, 6).map((item, index) => (
-                      <button
-                        key={item.name}
-                        type="button"
-                        onClick={() => setSelectedProvince(item.name)}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
-                          selectedProvince === item.name ? 'bg-zinc-900 text-white' : 'bg-muted/30 hover:bg-muted/50'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className="text-xs opacity-70">{index + 1}</span>
-                          {item.name || 'Unknown'}
-                        </span>
-                        <span className="font-mono">{item.value}</span>
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex h-[320px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  加载地域数据...
+                </div>
+              ) : geoView === 'list' ? (
+                regionData.length > 0 ? (
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      {regionData.slice(0, 6).map((item, index) => (
+                        <button
+                          key={item.name}
+                          type="button"
+                          onClick={() => setSelectedProvince(item.name)}
+                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
+                            selectedProvince === item.name ? 'bg-zinc-900 text-white' : 'bg-muted/30 hover:bg-muted/50'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="text-xs opacity-70">{index + 1}</span>
+                            {item.name || '未知'}
+                          </span>
+                          <span className="font-mono">{item.value}</span>
+                        </button>
+                      ))}
+                    </div>
 
-                  <div className="rounded-xl border bg-muted/10 p-4">
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      {citySectionTitle}
-                    </p>
-                    {cityHintText && <p className="mt-2 text-xs text-muted-foreground">{cityHintText}</p>}
-                    <div className="mt-3 space-y-2">
-                      {cityData.length > 0 ? (
-                        cityData.slice(0, 6).map((item) => (
-                          <div key={item.name} className="flex items-center justify-between rounded-lg bg-background px-3 py-2 text-sm">
-                            <span>{item.name || 'Unknown'}</span>
-                            <span className="font-mono text-muted-foreground">{item.value}</span>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="rounded-lg bg-background px-3 py-4 text-sm text-muted-foreground">{cityEmptyText}</div>
-                      )}
+                    <div className="rounded-xl border bg-muted/10 p-4">
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{citySectionTitle}</p>
+                      {cityHintText && <p className="mt-2 text-xs text-muted-foreground">{cityHintText}</p>}
+                      <div className="mt-3 space-y-2">
+                        {cityData.length > 0 ? (
+                          cityData.slice(0, 6).map((item) => (
+                            <div key={item.name} className="flex items-center justify-between rounded-lg bg-background px-3 py-2 text-sm">
+                              <span>{item.name || '未知'}</span>
+                              <span className="font-mono text-muted-foreground">{item.value}</span>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="rounded-lg bg-background px-3 py-4 text-sm text-muted-foreground">{cityEmptyText}</div>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex h-[320px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
+                    <Globe2 className="mr-2 h-4 w-4" />
+                    暂无地域数据
+                  </div>
+                )
               ) : (
-                <div className="flex h-[200px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
-                  <Globe2 className="mr-2 h-4 w-4" />
-                  暂无地域数据
-                </div>
+                <StatsGeoMap
+                  scope={geoView === 'china' ? 'china' : 'world'}
+                  points={geoView === 'china' ? effectiveChinaMapData : worldMapData}
+                  height={360}
+                  emptyText={geoView === 'china' ? '当前范围内暂无中国地图数据' : '当前范围内暂无世界地图数据'}
+                />
               )}
+              {geoView === 'china' && isChinaMapFallbackActive ? (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  当前中国地图使用省份排行做兜底展示，待 `country` 补数完成后会自动切回真实地图点位。
+                </p>
+              ) : null}
             </CardContent>
           </Card>
 
           <Card className="rounded-xl border-zinc-200/50">
             <CardHeader>
               <CardTitle>来源分布</CardTitle>
-              <CardDescription>{getStatsRangeLabel(range)} Top Sources</CardDescription>
+              <CardDescription>{getStatsRangeLabel(range)} 热门来源</CardDescription>
             </CardHeader>
             <CardContent>
               {loading ? (
@@ -387,6 +542,59 @@ export function AnalyticsPage() {
                 <div className="flex h-[200px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
                   <Globe className="mr-2 h-4 w-4" />
                   暂无来源数据
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          <Card className="rounded-xl border-zinc-200/50">
+            <CardHeader>
+              <CardTitle>来源趋势</CardTitle>
+              <CardDescription>{getStatsRangeLabel(range)} 热门来源随时间变化</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <div className="flex h-[320px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  加载来源趋势...
+                </div>
+              ) : sourceTrendRows.length > 0 ? (
+                <div className="space-y-4">
+                  <div className="h-[320px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={sourceTrendRows} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                        <XAxis dataKey="label" stroke="#71717a" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#71717a" fontSize={12} tickLine={false} axisLine={false} />
+                        <Tooltip content={<ChartTooltip />} />
+                        <Legend />
+                        {sourceTrendSeries.map((series) => (
+                          <Line
+                            key={series.dataKey}
+                            type="monotone"
+                            dataKey={series.dataKey}
+                            name={series.label}
+                            stroke={series.color}
+                            strokeWidth={2}
+                            dot={false}
+                            activeDot={{ r: 4 }}
+                          />
+                        ))}
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {sourceTrendSeries.map((series) => (
+                      <div key={series.dataKey} className="flex items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-xs">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: series.color }} />
+                        <SourceIdentity source={series.source} labelClassName="max-w-[120px]" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-[320px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
+                  <Globe className="mr-2 h-4 w-4" />
+                  当前范围内暂无来源趋势数据
                 </div>
               )}
             </CardContent>
@@ -445,7 +653,7 @@ export function AnalyticsPage() {
                         </div>
                         <div>
                           <p className="text-2xl font-semibold">{deviceBreakdown[0]?.percent ?? 0}%</p>
-                          <p className="text-xs text-muted-foreground">Top 环境占比</p>
+                          <p className="text-xs text-muted-foreground">主导环境占比</p>
                         </div>
                       </div>
                     </div>
@@ -454,7 +662,7 @@ export function AnalyticsPage() {
                         <div key={item.name} className="flex items-center justify-between rounded-lg bg-muted/20 px-3 py-2.5 text-sm">
                           <div className="flex min-w-0 items-center gap-3">
                             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                            <span className="truncate">{item.name || 'Unknown'}</span>
+                            <span className="truncate">{item.name || '未知'}</span>
                           </div>
                           <div className="text-right">
                             <p className="font-mono text-xs text-muted-foreground">{item.percent}%</p>
@@ -481,7 +689,7 @@ export function AnalyticsPage() {
             </CardHeader>
             <CardContent>
               {loading ? (
-                <div className="text-sm text-muted-foreground">加载排行数据...</div>
+                <div className="text-sm text-muted-foreground">加载链接排行...</div>
               ) : topLinks.length > 0 ? (
                 <div className="space-y-3">
                   {topLinks.map((item, index) => (
@@ -519,7 +727,59 @@ export function AnalyticsPage() {
               ) : (
                 <div className="flex h-[200px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
                   <Link2 className="mr-2 h-4 w-4" />
-                  当前范围内暂无排行数据
+                  当前范围内暂无热门链接
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-xl border-zinc-200/50">
+            <CardHeader>
+              <CardTitle>标签分析</CardTitle>
+              <CardDescription>{getStatsRangeLabel(range)} 不同标签下的链接表现</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <div className="flex h-[320px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  加载标签数据...
+                </div>
+              ) : tagChartData.length > 0 ? (
+                <div className="space-y-4">
+                  <div className="h-[280px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={tagChartData} layout="vertical" margin={{ top: 0, right: 16, left: 16, bottom: 0 }}>
+                        <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                        <XAxis type="number" stroke="#71717a" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis dataKey="name" type="category" width={80} stroke="#71717a" fontSize={12} tickLine={false} axisLine={false} />
+                        <Tooltip content={<ChartTooltip />} />
+                        <Bar dataKey="clicks" name="点击量" radius={[0, 6, 6, 0]}>
+                          {tagChartData.map((item, index) => (
+                            <Cell key={`${item.name}-${index}`} fill={TAG_COLORS[index % TAG_COLORS.length]} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="space-y-2">
+                    {tagBreakdown.map((item) => (
+                      <div key={item.tag || '未分类'} className="flex items-center justify-between rounded-lg bg-muted/20 px-3 py-2.5 text-sm">
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-2 truncate font-medium">
+                            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                            {item.tag || '未分类'}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{item.linkCount} 条链接，平均 {item.avgClicksPerLink.toFixed(1)} 点击</p>
+                        </div>
+                        <p className="font-semibold">{item.clicks}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-[320px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
+                  <BarChart3 className="mr-2 h-4 w-4" />
+                  当前范围内暂无标签分析数据
                 </div>
               )}
             </CardContent>

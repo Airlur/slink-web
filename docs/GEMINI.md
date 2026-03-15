@@ -69,19 +69,23 @@
         *   流量趋势 (`/trend`): 支持统一时间范围切换。
         *   地理/设备/来源: 已接入 `/provinces`, `/cities`, `/devices`, `/sources`。
         *   访问日志 (`/logs`): 已接入跨月分页查询。
+        *   地图视图 (`/map`): 已支持 `列表 / 中国地图 / 世界地图` 切换。
+        *   对比分析 (`/compare`): 已支持单链接相对账号整体的表现对比。
         *   容错：`overview` 失败不会再拖垮整个详情页。
     *   **访问日志**: 完整字段表格展示，支持分页。
     *   **编辑弹窗**: 修改短链信息。
 *   **数据统计 (Analytics):**
     *   已从占位页改为真实聚合分析页。
     *   展示用户级趋势、地域分布、来源分布、设备分布和 Top 链接。
+    *   已支持 `列表 / 中国地图 / 世界地图` 切换。
+    *   已支持来源趋势与标签分析。
     *   来源列表已补 favicon/logo 显示与常见来源别名映射。
 *   **用户设置:** 个人资料修改、密码修改。
 
 ### ⏳ 待开发/待完善功能
-1.  **地图分布可视化**:
-    *   当前只有省份/城市排行榜，尚未引入地图组件。
-    *   推荐后续使用 `Apache ECharts + geojson`。
+1.  **地图联调与优化**:
+    *   地图组件已接入，当前待补真实跨国家流量数据联调与名称对齐验证。
+    *   视包体情况决定是否对 `Apache ECharts + geojson` 做按需拆包。
 2.  **统计增强项**:
     *   日志筛选与导出。
     *   图表导出图片。
@@ -112,14 +116,14 @@
 ---
 **最后更新日期:** 2025年12月11日
 
-## 2026-03 Stats Update
+## 2026-03 统计更新
 
-Current stats implementation status overrides earlier notes in this file.
+本节用于覆盖前文中较早的统计状态说明，以当前实现为准。
 
-- Dashboard now uses real user aggregate endpoints:
+- Dashboard 已使用真实的用户聚合接口：
   - `GET /shortlinks/stats/user/overview`
   - `GET /shortlinks/stats/user/trend`
-- Shortlink details now use:
+- 链接详情页当前已接入：
   - `GET /shortlinks/{code}/stats/overview`
   - `GET /shortlinks/{code}/stats/trend`
   - `GET /shortlinks/{code}/stats/provinces`
@@ -127,9 +131,11 @@ Current stats implementation status overrides earlier notes in this file.
   - `GET /shortlinks/{code}/stats/devices`
   - `GET /shortlinks/{code}/stats/sources`
   - `GET /shortlinks/{code}/stats/logs`
-- Analytics page is no longer a placeholder. It now shows user-level aggregate trend, regions, sources, devices, and top links.
-- Source lists in details and Analytics now show favicon/logo with friendly labels for common sources (微信、知乎、小红书、微博、抖音等).
-- Supported time range presets:
+  - `GET /shortlinks/{code}/stats/map`
+  - `GET /shortlinks/{code}/stats/compare`
+- Analytics 已不再是占位页，当前可展示用户级趋势、地域、来源、设备、Top 链接、来源趋势、标签分析与地图。
+- 详情页与 Analytics 的来源列表已支持 favicon/logo，并对常见来源提供友好名称映射。
+- 当前支持的时间范围预设：
   - `today`
   - `24h`
   - `7d`
@@ -137,31 +143,54 @@ Current stats implementation status overrides earlier notes in this file.
   - `30d`
   - `90d`
   - `custom`
-- Raw logs and source stats support cross-month queries within the retained log window.
-- User-level source stats and hourly trend are grouped by shortlink ownership instead of `access_logs.user_id`, so anonymous visits are included correctly.
-- Demo config disables automatic raw-log table cleanup via `lifecycle.enable_log_cleanup=false`; long-term archival remains a future production concern.
+- 原始日志与来源统计已支持跨月查询。
+- 用户级来源统计和小时趋势已按“短链接归属账号”聚合，不再错误依赖 `access_logs.user_id`，匿名访问会被正确计入。
+- 演示版默认通过 `lifecycle.enable_log_cleanup=false` 禁用原始日志自动删表，长期归档仍是未来的生产化议题。
 
-Recommended demo path:
-1. Login
-2. Dashboard: switch time range and verify trend changes
-3. Links list: open a hot shortlink
-4. Link details: switch time range, inspect province/city drill-down, logs, device/source distribution
-5. Analytics: show aggregate trend, distributions, and top links
+推荐演示路径：
+1. 登录
+2. Dashboard：切换时间范围，观察趋势变化与运营动作卡片
+3. 链接列表：打开一个高点击短链接
+4. 链接详情：切换时间范围，查看省市联动、地图、设备/来源分布、访问日志和对比 KPI
+5. Analytics：展示聚合趋势、地域列表/地图切换、来源趋势、标签分析与 Top 链接
 
-## 2026-03-14 UI / Auth Follow-up
+## 2026-03-14 UI / Auth 补充
 
-- Link details page: moved log pagination into the card header, and redesigned the environment card to use chart + summary + ranking.
-- Analytics page: region block now supports province/city drill-down; Top links now show favicon/logo.
-- Auth refresh hardening:
-  - request/refresh token lookup now prefers localStorage to avoid stale in-memory tokens across tabs
-  - `storage` event now syncs Zustand auth state across tabs
-  - backend logout now removes the refresh-token key by `userID`
-- Recommended product split remains:
-  - Dashboard = operational summary and actions
-  - Analytics = cross-link aggregate analysis
-- Map visualization is still pending; recommended stack is `Apache ECharts + geojson`.
+- 链接详情页：访问日志分页已移动到卡片头部，环境分布卡片已改成“图表 + 摘要 + 排名”布局。
+- Analytics：地域卡片支持省份/城市联动，Top 链接已显示 favicon/logo。
+- Auth 刷新链路已加固：
+  - 请求和 refresh token 读取优先使用 `localStorage`，避免多标签页下使用过期内存 token
+  - 通过 `storage` 事件同步 Zustand 登录态
+  - 后端 logout 已改为按 `userID` 删除 refresh token key
+- 页面职责分工保持不变：
+  - Dashboard = 运营总览与动作提醒
+  - Analytics = 跨链接聚合分析
+- 地图已接入，地图栈固定为 `Apache ECharts + geojson`。
 
-## 2026-03-14 Source / Region Follow-up
+## 2026-03-14 来源 / 地域补充
 
-- Source display is no longer effectively limited to a hardcoded platform list in the UI. Backend source capture still comes from the request `Referer`, while the frontend now derives a displayable registrable domain dynamically and only uses aliases for friendly labels.
-- Analytics region card now falls back to global top cities when the selected province has no city-level rows in the current range.
+- 来源展示层已不再依赖前端写死的平台列表。后端仍基于 `Referer` 动态记录来源 host，前端则优先提取可注册域名作为显示名，仅对常见平台做友好名称映射。
+- Analytics 地域卡片已支持城市回退：
+  - 先按当前选中省份查询城市明细
+  - 若该省当前范围内没有城市数据，则自动回退显示当前范围内的全局热门城市
+
+## 2026-03-15 统计二期更新
+
+- Dashboard 已定位为运营总览页：
+  - 保留核心 KPI 卡片
+  - 保留一张核心流量趋势图
+  - 新增 `dashboard-actions` 支撑的运营动作卡片
+- Analytics 已定位为用户级聚合分析页：
+  - 保留趋势 / 地域 / 来源 / 设备 / Top 链接模块
+  - 新增中国地图 / 世界地图、来源趋势、标签分析
+- Link Details 继续聚焦单链接统计：
+  - 保留趋势 / 地域 / 来源 / 设备 / 日志
+  - 新增地图视图与相对账号整体的对比 KPI
+- 地图技术栈已固定：
+  - `Recharts` 继续负责普通趋势图、环图、排行图
+  - `Apache ECharts + geojson` 仅用于地图
+- 后端已补齐：
+  - `access_logs` 与地域聚合中的 `country` 字段
+  - 用户级与单链接的地图接口
+  - 单链接对比接口
+  - 历史数据回填命令 `backfill-country`
