@@ -101,6 +101,7 @@ export function AnalyticsPage() {
   const [geoView, setGeoView] = useState<GeoView>('list');
   const [deviceDimension, setDeviceDimension] = useState<DeviceDimension>('device_type');
   const [loading, setLoading] = useState(true);
+  const [deviceLoading, setDeviceLoading] = useState(true);
   const [overview, setOverview] = useState<StatsUserOverviewResponse | null>(null);
   const [trendData, setTrendData] = useState<NormalizedTrendPoint[]>([]);
   const [regionData, setRegionData] = useState<StatsGeoResponse>([]);
@@ -124,7 +125,6 @@ export function AnalyticsPage() {
         trendRes,
         regionRes,
         sourceRes,
-        deviceRes,
         topLinksRes,
         chinaMapRes,
         worldMapRes,
@@ -140,12 +140,6 @@ export function AnalyticsPage() {
         }),
         http.get<ApiResponse<StatsSourcesResponse>>('/shortlinks/stats/user/sources', {
           params: buildStatsRangeParams(range),
-        }),
-        http.get<ApiResponse<StatsDeviceResponse>>('/shortlinks/stats/user/devices', {
-          params: {
-            ...buildStatsRangeParams(range),
-            dimension: deviceDimension,
-          },
         }),
         http.get<ApiResponse<StatsTopLinksResponse>>('/shortlinks/stats/user/top-links', {
           params: {
@@ -198,7 +192,6 @@ export function AnalyticsPage() {
       }
 
       setSourceData(sourceRes.status === 'fulfilled' && sourceRes.value.data.code === 200 ? (sourceRes.value.data.data ?? []) : []);
-      setDeviceData(deviceRes.status === 'fulfilled' && deviceRes.value.data.code === 200 ? (deviceRes.value.data.data ?? []) : []);
       setTopLinks(topLinksRes.status === 'fulfilled' && topLinksRes.value.data.code === 200 ? (topLinksRes.value.data.data ?? []) : []);
       setChinaMapData(chinaMapRes.status === 'fulfilled' && chinaMapRes.value.data.code === 200 ? (chinaMapRes.value.data.data?.points ?? []) : []);
       setWorldMapData(worldMapRes.status === 'fulfilled' && worldMapRes.value.data.code === 200 ? (worldMapRes.value.data.data?.points ?? []) : []);
@@ -213,6 +206,29 @@ export function AnalyticsPage() {
     };
 
     fetchAnalytics();
+  }, [range]);
+
+  useEffect(() => {
+    const fetchDevices = async () => {
+      setDeviceLoading(true);
+      try {
+        const response = await http.get<ApiResponse<StatsDeviceResponse>>('/shortlinks/stats/user/devices', {
+          params: {
+            ...buildStatsRangeParams(range),
+            dimension: deviceDimension,
+          },
+        });
+
+        setDeviceData(response.data.code === 200 ? (response.data.data ?? []) : []);
+      } catch (error) {
+        console.warn('failed to fetch user devices', error);
+        setDeviceData([]);
+      } finally {
+        setDeviceLoading(false);
+      }
+    };
+
+    fetchDevices();
   }, [deviceDimension, range]);
 
   useEffect(() => {
@@ -331,8 +347,12 @@ export function AnalyticsPage() {
         })),
     [regionData]
   );
-  const effectiveChinaMapData = chinaMapData.length > 0 ? chinaMapData : chinaFallbackData;
-  const isChinaMapFallbackActive = chinaMapData.length === 0 && chinaFallbackData.length > 0;
+  const hasRenderableChinaMapData = useMemo(
+    () => chinaMapData.some((item) => hasRenderableMapPoint('china', item.name)),
+    [chinaMapData]
+  );
+  const effectiveChinaMapData = hasRenderableChinaMapData ? chinaMapData : chinaFallbackData;
+  const isChinaMapFallbackActive = !hasRenderableChinaMapData && chinaFallbackData.length > 0;
   const tagBreakdown = useMemo(
     () =>
       tagPerformance.slice(0, 5).map((item, index) => ({
@@ -605,7 +625,7 @@ export function AnalyticsPage() {
           <Card className="rounded-xl border-zinc-200/50">
             <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
               <div>
-                <CardTitle>设备分布</CardTitle>
+                <CardTitle>环境分布</CardTitle>
                 <CardDescription>{getStatsRangeLabel(range)}</CardDescription>
               </div>
               <Tabs value={deviceDimension} onValueChange={(value) => setDeviceDimension(value as DeviceDimension)} className="w-[200px]">
@@ -623,10 +643,10 @@ export function AnalyticsPage() {
               </Tabs>
             </CardHeader>
             <CardContent className="min-h-[320px]">
-              {loading ? (
+              {deviceLoading ? (
                 <div className="flex h-[260px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  加载设备数据...
+                  加载环境数据...
                 </div>
               ) : deviceChartData.length > 0 ? (
                 <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)] xl:items-center">
@@ -645,7 +665,7 @@ export function AnalyticsPage() {
                   </div>
                   <div className="space-y-4">
                     <div className="rounded-xl border bg-muted/10 p-4">
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">设备摘要</p>
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">环境摘要</p>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">
                         <div>
                           <p className="text-2xl font-semibold">{totalDeviceVisits}</p>
@@ -676,7 +696,7 @@ export function AnalyticsPage() {
               ) : (
                 <div className="flex h-[260px] items-center justify-center rounded-md bg-muted/20 text-sm text-muted-foreground">
                   <Monitor className="mr-2 h-4 w-4" />
-                  暂无设备数据
+                  暂无环境数据
                 </div>
               )}
             </CardContent>

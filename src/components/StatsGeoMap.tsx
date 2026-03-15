@@ -1,4 +1,4 @@
-﻿import { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Globe2 } from 'lucide-react';
 import ReactECharts from 'echarts-for-react';
 import * as echarts from 'echarts';
@@ -37,109 +37,114 @@ const WORLD_MAP_NAME = 'slink-world';
 const chinaGeoJson = JSON.parse(chinaGeoJsonRaw) as GeoJsonCollection;
 const worldGeoJson = JSON.parse(worldGeoJsonRaw) as GeoJsonCollection;
 
-const CHINA_NAME_TO_ENGLISH: Record<string, string> = {
-  '鍙版咕': 'Taiwan',
-  '娌冲寳': 'Hebei',
-  '灞辫タ': 'Shanxi',
-  '鍐呰挋鍙?': 'Inner Mongolia',
-  '杈藉畞': 'Liaoning',
-  '鍚夋灄': 'Jilin',
-  '榛戦緳姹?': 'Heilongjiang',
-  '姹熻嫃': 'Jiangsu',
-  '娴欐睙': 'Zhejiang',
-  '瀹夊窘': 'Anhui',
-  '绂忓缓': 'Fujian',
-  '姹熻タ': 'Jiangxi',
-  '灞变笢': 'Shandong',
-  '娌冲崡': 'Henan',
-  '婀栧寳': 'Hubei',
-  '婀栧崡': 'Hunan',
-  '骞夸笢': 'Guangdong',
-  '骞胯タ': 'Guangxi',
-  '娴峰崡': 'Hainan',
-  '鍥涘窛': 'Sichuan',
-  '璐靛窞': 'Guizhou',
-  '浜戝崡': 'Yunnan',
-  '瑗胯棌': 'Tibet',
-  '闄曡タ': 'Shaanxi',
-  '鐢樿們': 'Gansu',
-  '闈掓捣': 'Qinghai',
-  '瀹佸': 'Ningxia',
-  '鏂扮枂': 'Xinjiang',
-  '鍖椾含': 'Beijing',
-  '澶╂触': 'Tianjin',
-  '涓婃捣': 'Shanghai',
-  '閲嶅簡': 'Chongqing',
-  '棣欐腐': 'Hong Kong',
-  '婢抽棬': 'Macau',
-};
-
-const CHINA_NAME_ALIASES: Record<string, string> = {
-  'beijing': 'Beijing',
-  'tianjin': 'Tianjin',
-  'shanghai': 'Shanghai',
-  'chongqing': 'Chongqing',
-  'hebei': 'Hebei',
-  'shanxi': 'Shanxi',
-  'inner mongolia': 'Inner Mongolia',
-  'nei mongol': 'Inner Mongolia',
-  'liaoning': 'Liaoning',
-  'jilin': 'Jilin',
-  'heilongjiang': 'Heilongjiang',
-  'jiangsu': 'Jiangsu',
-  'zhejiang': 'Zhejiang',
-  'anhui': 'Anhui',
-  'fujian': 'Fujian',
-  'jiangxi': 'Jiangxi',
-  'shandong': 'Shandong',
-  'henan': 'Henan',
-  'hubei': 'Hubei',
-  'hunan': 'Hunan',
-  'guangdong': 'Guangdong',
-  'guangxi': 'Guangxi',
-  'guangxi zhuang autonomous region': 'Guangxi',
-  'hainan': 'Hainan',
-  'sichuan': 'Sichuan',
-  'guizhou': 'Guizhou',
-  'yunnan': 'Yunnan',
-  'tibet': 'Tibet',
-  'xizang': 'Tibet',
-  'tibet autonomous region': 'Tibet',
-  'shaanxi': 'Shaanxi',
-  'gansu': 'Gansu',
-  'qinghai': 'Qinghai',
-  'ningxia': 'Ningxia',
-  'ningxia hui autonomous region': 'Ningxia',
-  'xinjiang': 'Xinjiang',
-  'xinjiang uygur autonomous region': 'Xinjiang',
-  'hong kong': 'Hong Kong',
-  'hong kong sar': 'Hong Kong',
-  'macau': 'Macau',
-  'macao': 'Macau',
-  'taiwan': 'Taiwan',
+const CHINA_PROVINCE_ALIASES: Record<string, string> = {
+  '北京': '北京',
+  beijing: '北京',
+  '天津': '天津',
+  tianjin: '天津',
+  '上海': '上海',
+  shanghai: '上海',
+  '重庆': '重庆',
+  chongqing: '重庆',
+  '河北': '河北',
+  hebei: '河北',
+  '山西': '山西',
+  shanxi: '山西',
+  '内蒙古': '内蒙古',
+  '内蒙古自治区': '内蒙古',
+  'inner mongolia': '内蒙古',
+  'inner mongolia autonomous region': '内蒙古',
+  'nei mongol': '内蒙古',
+  '辽宁': '辽宁',
+  liaoning: '辽宁',
+  '吉林': '吉林',
+  jilin: '吉林',
+  '黑龙江': '黑龙江',
+  heilongjiang: '黑龙江',
+  '江苏': '江苏',
+  jiangsu: '江苏',
+  '浙江': '浙江',
+  zhejiang: '浙江',
+  '安徽': '安徽',
+  anhui: '安徽',
+  '福建': '福建',
+  fujian: '福建',
+  '江西': '江西',
+  jiangxi: '江西',
+  '山东': '山东',
+  shandong: '山东',
+  '河南': '河南',
+  henan: '河南',
+  '湖北': '湖北',
+  hubei: '湖北',
+  '湖南': '湖南',
+  hunan: '湖南',
+  '广东': '广东',
+  guangdong: '广东',
+  '广西': '广西',
+  '广西壮族自治区': '广西',
+  guangxi: '广西',
+  'guangxi zhuang autonomous region': '广西',
+  '海南': '海南',
+  hainan: '海南',
+  '四川': '四川',
+  sichuan: '四川',
+  '贵州': '贵州',
+  guizhou: '贵州',
+  '云南': '云南',
+  yunnan: '云南',
+  '西藏': '西藏',
+  '西藏自治区': '西藏',
+  xizang: '西藏',
+  tibet: '西藏',
+  'tibet autonomous region': '西藏',
+  '陕西': '陕西',
+  shaanxi: '陕西',
+  '甘肃': '甘肃',
+  gansu: '甘肃',
+  '青海': '青海',
+  qinghai: '青海',
+  '宁夏': '宁夏',
+  '宁夏回族自治区': '宁夏',
+  ningxia: '宁夏',
+  'ningxia hui autonomous region': '宁夏',
+  '新疆': '新疆',
+  '新疆维吾尔自治区': '新疆',
+  xinjiang: '新疆',
+  'xinjiang uygur autonomous region': '新疆',
+  '香港': '香港',
+  '香港特别行政区': '香港',
+  'hong kong': '香港',
+  'hong kong sar': '香港',
+  '澳门': '澳门',
+  '澳门特别行政区': '澳门',
+  macau: '澳门',
+  macao: '澳门',
+  '台湾': '台湾',
+  taiwan: '台湾',
 };
 
 const WORLD_NAME_ALIASES: Record<string, string> = {
   'united states of america': 'United States',
-  'usa': 'United States',
+  usa: 'United States',
   'u.s.a.': 'United States',
+  'united kingdom of great britain and northern ireland': 'United Kingdom',
   'russian federation': 'Russia',
   'south korea': 'Korea',
   'republic of korea': 'Korea',
-  "korea, republic of": 'Korea',
+  'korea, republic of': 'Korea',
   'north korea': 'Dem. Rep. Korea',
   "korea, democratic people's republic of": 'Dem. Rep. Korea',
   'democratic republic of the congo': 'Dem. Rep. Congo',
   'dr congo': 'Dem. Rep. Congo',
   'congo, the democratic republic of the': 'Dem. Rep. Congo',
   'republic of the congo': 'Congo',
-  'laos': 'Lao PDR',
+  laos: 'Lao PDR',
   "lao people's democratic republic": 'Lao PDR',
   'viet nam': 'Vietnam',
   'czech republic': 'Czech Rep.',
-  'ivory coast': "C么te d'Ivoire",
-  "cote d'ivoire": "C么te d'Ivoire",
-  "c么te d'ivoire": "C么te d'Ivoire",
+  'ivory coast': "Côte d'Ivoire",
+  "cote d'ivoire": "Côte d'Ivoire",
   'dominican republic': 'Dominican Rep.',
   'bosnia and herzegovina': 'Bosnia and Herz.',
   'united republic of tanzania': 'Tanzania',
@@ -149,28 +154,42 @@ const WORLD_NAME_ALIASES: Record<string, string> = {
   'moldova, republic of': 'Moldova',
   'bolivia, plurinational state of': 'Bolivia',
   'myanmar (burma)': 'Myanmar',
-  'eswatini': 'Swaziland',
+  eswatini: 'Swaziland',
 };
 
-function buildChinaGeoJson() {
-  const cloned = JSON.parse(JSON.stringify(chinaGeoJson)) as GeoJsonCollection;
-  cloned.features = cloned.features.map((feature) => {
-    const sourceName = String(feature.properties?.name ?? '');
-    const mappedName = CHINA_NAME_TO_ENGLISH[sourceName] ?? sourceName;
-    return {
-      ...feature,
-      properties: {
-        ...feature.properties,
-        name: mappedName,
-      },
-    };
-  });
-  return cloned;
-}
+const WORLD_DISPLAY_NAMES: Record<string, string> = {
+  China: '中国',
+  'United States': '美国',
+  Canada: '加拿大',
+  Australia: '澳大利亚',
+  Netherlands: '荷兰',
+  Cyprus: '塞浦路斯',
+  'United Kingdom': '英国',
+  France: '法国',
+  Germany: '德国',
+  Japan: '日本',
+  Korea: '韩国',
+  'Dem. Rep. Korea': '朝鲜',
+  Singapore: '新加坡',
+  Russia: '俄罗斯',
+  Vietnam: '越南',
+  'Lao PDR': '老挝',
+  'Hong Kong': '中国香港',
+  Taiwan: '中国台湾',
+  'Côte d\'Ivoire': '科特迪瓦',
+  'Bosnia and Herz.': '波黑',
+  'Czech Rep.': '捷克',
+  Tanzania: '坦桑尼亚',
+  Iran: '伊朗',
+  Venezuela: '委内瑞拉',
+  Moldova: '摩尔多瓦',
+  Bolivia: '玻利维亚',
+  Myanmar: '缅甸',
+  Swaziland: '斯威士兰',
+};
 
-const chinaMapGeoJson = buildChinaGeoJson();
 const chinaFeatureNames = new Set(
-  chinaMapGeoJson.features
+  chinaGeoJson.features
     .map((feature) => String(feature.properties?.name ?? '').trim())
     .filter(Boolean)
 );
@@ -182,12 +201,16 @@ const worldFeatureNames = new Set(
 
 let mapsRegistered = false;
 
+function normalizeKey(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
 function ensureMapsRegistered() {
   if (mapsRegistered) {
     return;
   }
 
-  echarts.registerMap(CHINA_MAP_NAME, chinaMapGeoJson as never);
+  echarts.registerMap(CHINA_MAP_NAME, chinaGeoJson as never);
   echarts.registerMap(WORLD_MAP_NAME, worldGeoJson as never);
   mapsRegistered = true;
 }
@@ -198,12 +221,25 @@ export function normalizeMapPointName(scope: MapScope, name: string) {
     return 'Unknown';
   }
 
-  const key = trimmed.toLowerCase();
+  const key = normalizeKey(trimmed);
   if (scope === 'china') {
-    return CHINA_NAME_ALIASES[key] ?? trimmed;
+    return CHINA_PROVINCE_ALIASES[key] ?? trimmed;
   }
 
   return WORLD_NAME_ALIASES[key] ?? trimmed;
+}
+
+export function getMapDisplayName(scope: MapScope, name: string) {
+  const normalizedName = normalizeMapPointName(scope, name);
+  if (normalizedName === 'Unknown') {
+    return '未知';
+  }
+
+  if (scope === 'china') {
+    return normalizedName;
+  }
+
+  return WORLD_DISPLAY_NAMES[normalizedName] ?? normalizedName;
 }
 
 export function hasRenderableMapPoint(scope: MapScope, name: string) {
@@ -219,6 +255,10 @@ export function hasRenderableMapPoint(scope: MapScope, name: string) {
 function buildOption(scope: MapScope, points: MapStatsPoint[]) {
   const maxValue = Math.max(...points.map((item) => item.value), 0);
   const mapName = scope === 'china' ? CHINA_MAP_NAME : WORLD_MAP_NAME;
+  const inRangeColors =
+    scope === 'china'
+      ? ['#eef4ff', '#bfd3ff', '#5b8cff', '#1d4ed8']
+      : ['#fff1f2', '#fde68a', '#fb7185', '#a78bfa', '#22d3ee', '#1d4ed8'];
 
   return {
     backgroundColor: 'transparent',
@@ -226,7 +266,7 @@ function buildOption(scope: MapScope, points: MapStatsPoint[]) {
       trigger: 'item',
       formatter: (params: { name: string; data?: { value?: number } }) => {
         const value = params.data?.value ?? 0;
-        return `${params.name}<br/>点击量: ${value}`;
+        return `${getMapDisplayName(scope, params.name)}<br/>点击量: ${value}`;
       },
     },
     visualMap: {
@@ -238,7 +278,7 @@ function buildOption(scope: MapScope, points: MapStatsPoint[]) {
       left: 'center',
       bottom: 0,
       inRange: {
-        color: ['#e5eefc', '#9db9f5', '#2563eb', '#111827'],
+        color: inRangeColors,
       },
       textStyle: {
         color: '#64748b',
@@ -250,14 +290,18 @@ function buildOption(scope: MapScope, points: MapStatsPoint[]) {
         type: 'map',
         map: mapName,
         roam: true,
-        zoom: scope === 'china' ? 1.1 : 1,
+        zoom: scope === 'china' ? 1.12 : 1,
+        label: {
+          show: false,
+          formatter: ({ name }: { name: string }) => getMapDisplayName(scope, name),
+        },
         emphasis: {
           label: {
             show: true,
             color: '#111827',
           },
           itemStyle: {
-            areaColor: '#60a5fa',
+            areaColor: scope === 'china' ? '#60a5fa' : '#fb7185',
           },
         },
         itemStyle: {
@@ -302,4 +346,3 @@ export function StatsGeoMap({ scope, points, className, height = 360, emptyText 
     </div>
   );
 }
-

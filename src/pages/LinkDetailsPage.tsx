@@ -98,6 +98,7 @@ export function LinkDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [deviceLoading, setDeviceLoading] = useState(true);
   const [trendData, setTrendData] = useState<Array<{ key: string; label: string; value: number }>>([]);
   const [geoData, setGeoData] = useState<{name: string, value: number}[]>([]);
   const [cityData, setCityData] = useState<{name: string, value: number}[]>([]);
@@ -140,8 +141,12 @@ export function LinkDetailsPage() {
         })),
     [geoData]
   );
-  const effectiveChinaMapData = chinaMapData.length > 0 ? chinaMapData : chinaFallbackData;
-  const isChinaMapFallbackActive = chinaMapData.length === 0 && chinaFallbackData.length > 0;
+  const hasRenderableChinaMapData = useMemo(
+    () => chinaMapData.some((item) => hasRenderableMapPoint('china', item.name)),
+    [chinaMapData]
+  );
+  const effectiveChinaMapData = hasRenderableChinaMapData ? chinaMapData : chinaFallbackData;
+  const isChinaMapFallbackActive = !hasRenderableChinaMapData && chinaFallbackData.length > 0;
 
   // Initial Fetch (Link Info)
   useEffect(() => {
@@ -199,7 +204,7 @@ export function LinkDetailsPage() {
       setStatsLoading(true);
       setCompareLoading(true);
       try {
-        const [trendRes, geoRes, sourceRes, deviceRes, chinaMapRes, worldMapRes, compareRes] = await Promise.allSettled([
+        const [trendRes, geoRes, sourceRes, chinaMapRes, worldMapRes, compareRes] = await Promise.allSettled([
           http.get<ApiResponse<StatsShortlinkTrendResponse>>(`/shortlinks/${shortCode}/stats/trend`, {
             params: buildStatsRangeParams(range, true)
           }),
@@ -208,9 +213,6 @@ export function LinkDetailsPage() {
           }),
           http.get<ApiResponse<StatsSourcesResponse>>(`/shortlinks/${shortCode}/stats/sources`, {
             params: buildStatsRangeParams(range)
-          }),
-          http.get<ApiResponse<StatsDeviceResponse>>(`/shortlinks/${shortCode}/stats/devices`, {
-            params: { ...buildStatsRangeParams(range), dimension: deviceDimension }
           }),
           http.get<ApiResponse<MapStatsResponse>>(`/shortlinks/${shortCode}/stats/map`, {
             params: { ...buildStatsRangeParams(range), scope: 'china' }
@@ -244,12 +246,6 @@ export function LinkDetailsPage() {
           setSourceData([]);
         }
 
-        if (deviceRes.status === 'fulfilled' && deviceRes.value.data.code === 200 && deviceRes.value.data.data) {
-          setDeviceData(deviceRes.value.data.data);
-        } else {
-          setDeviceData([]);
-        }
-
         setChinaMapData(
           chinaMapRes.status === 'fulfilled' && chinaMapRes.value.data.code === 200 ? (chinaMapRes.value.data.data?.points ?? []) : []
         );
@@ -275,6 +271,30 @@ export function LinkDetailsPage() {
     };
 
     fetchStats();
+  }, [shortCode, range]);
+
+  useEffect(() => {
+    if (!shortCode) {
+      return;
+    }
+
+    const fetchDevices = async () => {
+      setDeviceLoading(true);
+      try {
+        const response = await http.get<ApiResponse<StatsDeviceResponse>>(`/shortlinks/${shortCode}/stats/devices`, {
+          params: { ...buildStatsRangeParams(range), dimension: deviceDimension }
+        });
+
+        setDeviceData(response.data.code === 200 && response.data.data ? response.data.data : []);
+      } catch (error) {
+        console.warn('Device stats fetch failed', error);
+        setDeviceData([]);
+      } finally {
+        setDeviceLoading(false);
+      }
+    };
+
+    fetchDevices();
   }, [shortCode, deviceDimension, range]);
 
   // City drill-down
@@ -730,12 +750,12 @@ export function LinkDetailsPage() {
           </CardContent>
         </Card>
 
-        {/* 左列：地理分布 & 来源 */}
+        {/* 左列：地域分布 & 来源 */}
         <div className="space-y-6">
           <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <CardTitle>地理分布</CardTitle>
+                <CardTitle>地域分布</CardTitle>
                 <CardDescription>{geoView === 'list' ? '点击最多的省份与城市' : `${getStatsRangeLabel(range)} 地图视图`}</CardDescription>
               </div>
               <Tabs value={geoView} onValueChange={(value) => setGeoView(value as GeoView)} className="w-full sm:w-[240px]">
@@ -748,7 +768,7 @@ export function LinkDetailsPage() {
             </CardHeader>
             <CardContent>
               {statsLoading ? (
-                <div className="text-sm text-muted-foreground">加载地理数据...</div>
+                <div className="text-sm text-muted-foreground">加载地域数据...</div>
               ) : geoView === 'list' && geoData.length > 0 ? (
                 <div className="space-y-4">
                   <div className="space-y-2">
@@ -805,7 +825,7 @@ export function LinkDetailsPage() {
                 </div>
               ) : (
                 <div className="h-[200px] flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
-                  <MapPin className="mr-2 h-4 w-4" /> 暂无地理数据
+                  <MapPin className="mr-2 h-4 w-4" /> 暂无地域数据
                 </div>
               )}
             </CardContent>
@@ -862,9 +882,9 @@ export function LinkDetailsPage() {
             </Tabs>
           </CardHeader>
           <CardContent className="flex-1 min-h-[300px]">
-            {statsLoading ? (
+            {deviceLoading ? (
               <div className="h-full flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
-                <Monitor className="mr-2 h-4 w-4" /> 加载设备数据...
+                <Monitor className="mr-2 h-4 w-4" /> 加载环境数据...
               </div>
             ) : deviceData.length > 0 ? (
               <div className="grid h-full gap-6 xl:grid-cols-[280px_minmax(0,1fr)] xl:items-center">
@@ -924,7 +944,7 @@ export function LinkDetailsPage() {
               </div>
             ) : (
               <div className="h-full flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
-                <Monitor className="mr-2 h-4 w-4" /> 暂无设备数据
+                <Monitor className="mr-2 h-4 w-4" /> 暂无环境数据
               </div>
             )}
           </CardContent>

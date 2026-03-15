@@ -12,6 +12,8 @@ interface SourceDisplay {
   label: string;
   domain: string | null;
   raw: string;
+  iconUrl: string | null;
+  fallbackIconUrl: string | null;
 }
 
 const MULTI_PART_SUFFIXES = new Set([
@@ -33,12 +35,22 @@ const MULTI_PART_SUFFIXES = new Set([
   'org.au',
 ]);
 
-const KNOWN_SOURCE_ALIASES: Record<string, { label: string; domain?: string }> = {
+const KNOWN_SOURCE_ALIASES: Record<string, { label: string; domain?: string; fallbackIconUrl?: string }> = {
   'weixin.qq.com': { label: '微信', domain: 'weixin.qq.com' },
   'qq.com': { label: 'QQ', domain: 'qq.com' },
   'zhihu.com': { label: '知乎', domain: 'zhihu.com' },
-  'xiaohongshu.com': { label: '小红书', domain: 'xiaohongshu.com' },
-  'xhslink.com': { label: '小红书', domain: 'xiaohongshu.com' },
+  'xiaohongshu.com': {
+    label: '小红书',
+    domain: 'xiaohongshu.com',
+    fallbackIconUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/c/c1/XiaohongshuLOGO.png',
+  },
+  'xhslink.com': {
+    label: '小红书',
+    domain: 'xiaohongshu.com',
+    fallbackIconUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/c/c1/XiaohongshuLOGO.png',
+  },
   'weibo.com': { label: '微博', domain: 'weibo.com' },
   'douyin.com': { label: '抖音', domain: 'douyin.com' },
   'google.com': { label: 'Google', domain: 'google.com' },
@@ -103,17 +115,27 @@ export function getSourceDisplay(source?: string | null): SourceDisplay {
       label: '直接访问',
       domain: null,
       raw: raw || 'direct',
+      iconUrl: null,
+      fallbackIconUrl: null,
     };
   }
 
   const registrableDomain = getRegistrableDomain(host);
   const alias = KNOWN_SOURCE_ALIASES[host] ?? KNOWN_SOURCE_ALIASES[registrableDomain];
   const resolvedDomain = alias?.domain ?? registrableDomain;
+  const iconUrl =
+    resolvedDomain === 'xiaohongshu.com' && alias?.fallbackIconUrl
+      ? alias.fallbackIconUrl
+      : canUseFavicon(resolvedDomain)
+        ? `https://www.google.com/s2/favicons?domain=${resolvedDomain}&sz=32`
+        : null;
 
   return {
     label: alias?.label ?? registrableDomain,
     domain: canUseFavicon(resolvedDomain) ? resolvedDomain : null,
     raw: raw || host,
+    iconUrl,
+    fallbackIconUrl: alias?.fallbackIconUrl ?? null,
   };
 }
 
@@ -123,13 +145,21 @@ export function SourceIdentity({ source, className, labelClassName }: SourceIden
   return (
     <div className={cn('flex min-w-0 items-center gap-2', className)} title={display.raw}>
       <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted/40">
-        {display.domain ? (
+        {display.iconUrl ? (
           <img
-            src={`https://www.google.com/s2/favicons?domain=${display.domain}&sz=32`}
+            src={display.iconUrl}
             alt={display.label}
             className="h-4 w-4 object-contain"
             loading="lazy"
             onError={(event) => {
+              if (
+                display.fallbackIconUrl &&
+                event.currentTarget.src !== display.fallbackIconUrl &&
+                display.iconUrl !== display.fallbackIconUrl
+              ) {
+                event.currentTarget.src = display.fallbackIconUrl;
+                return;
+              }
               event.currentTarget.src = '/assets/favicon.svg';
               event.currentTarget.onerror = null;
             }}
