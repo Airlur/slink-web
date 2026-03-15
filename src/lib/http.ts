@@ -24,6 +24,14 @@ const http: AxiosInstance = axios.create({
 let refreshPromise: Promise<string | null> | null = null;
 let isRedirectingToLogin = false;
 
+function getStoredAccessToken(): string | null {
+  return localStorage.getItem('accessToken') || useAuthStore.getState().accessToken;
+}
+
+function getStoredRefreshToken(): string | null {
+  return localStorage.getItem('refreshToken') || useAuthStore.getState().refreshToken;
+}
+
 function isSuccessCode(code?: number): boolean {
   return code === 200 || code === 0;
 }
@@ -50,7 +58,7 @@ function clearAuthAndRedirect(): void {
 }
 
 async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = useAuthStore.getState().refreshToken || localStorage.getItem('refreshToken');
+  const refreshToken = getStoredRefreshToken();
   if (!refreshToken) return null;
 
   try {
@@ -86,7 +94,7 @@ function getRefreshPromise(): Promise<string | null> {
 
 http.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = useAuthStore.getState().accessToken || localStorage.getItem('accessToken');
+    const token = getStoredAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

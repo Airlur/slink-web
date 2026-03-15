@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { User } from '@/types/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+let storageSyncRegistered = false;
 
 interface AuthState {
   accessToken: string | null;
@@ -15,6 +16,7 @@ interface AuthState {
   clearAuth: () => void;
   logout: () => Promise<void>;
   initializeAuth: () => void;
+  syncFromStorage: () => void;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -42,7 +44,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
-    const accessToken = get().accessToken || localStorage.getItem('accessToken');
+    const accessToken = localStorage.getItem('accessToken') || get().accessToken;
 
     // Clear local auth state first to avoid route-guard races.
     get().clearAuth();
@@ -67,6 +69,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   initializeAuth: () => {
+    get().syncFromStorage();
+  },
+
+  syncFromStorage: () => {
     const accessToken = localStorage.getItem('accessToken');
     const refreshToken = localStorage.getItem('refreshToken');
     const userStr = localStorage.getItem('user');
@@ -81,9 +87,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
       }
       set({ accessToken, refreshToken, user, isAuthenticated: true });
+      return;
     }
+
+    set({ accessToken: null, refreshToken: null, user: null, isAuthenticated: false });
   },
 }));
 
 // Initialize persisted auth state when store is created.
 useAuthStore.getState().initializeAuth();
+
+if (typeof window !== 'undefined' && !storageSyncRegistered) {
+  storageSyncRegistered = true;
+  window.addEventListener('storage', (event) => {
+    if (!event.key || ['accessToken', 'refreshToken', 'user'].includes(event.key)) {
+      useAuthStore.getState().syncFromStorage();
+    }
+  });
+}

@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
-import { User, Mail, Calendar, Settings, Phone, Shield } from 'lucide-react';
+import { Mail, Calendar, Settings, Phone, Shield } from 'lucide-react';
 
 export function ProfilePage() {
   const { user } = useAuthStore();

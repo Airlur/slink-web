@@ -57,25 +57,35 @@
 *   **认证:** 登录、注册、退出登录 (含后端调用)、Token 自动刷新。
 *   **布局:** 响应式 Dashboard 布局 (Sidebar + Header + Scrollable Main)、Auth 布局。
 *   **概览页 (Dashboard):** 
-    *   统计卡片: 接入 `/shortlinks/my` 获取最近链接。
-    *   **待接入**: 聚合统计 (`/shortlinks/stats/user/overview`)、流量趋势 (`/shortlinks/stats/user/trend`)。
+    *   统计卡片: 接入用户聚合统计 (`/shortlinks/stats/user/overview`)。
+    *   流量趋势: 接入 `GET /shortlinks/stats/user/trend`，支持统一时间范围切换。
+    *   快捷入口: 接入最近短链接卡片。
 *   **链接管理 (Links):** 分页列表 (Grid 10条/页)、搜索、标签筛选、高级排序、状态 Badge、二维码下载。
 *   **链接详情 (Details):** 
     *   基础信息：创建/过期时间、点击数、标签。
     *   **分享海报**: html2canvas 生成。
-    *   **统计图表 (开发中)**: 
-        *   流量趋势 (`/trend`): 已尝试接入，需确认字段。
-        *   地理/设备/来源: 待接入拆分后的新接口 (`/provinces`, `/cities`, `/devices`, `/sources`)。
+    *   **统计图表**:
+        *   概览 (`/overview`): 总点击、今日点击、Top 区域、Top 来源。
+        *   流量趋势 (`/trend`): 支持统一时间范围切换。
+        *   地理/设备/来源: 已接入 `/provinces`, `/cities`, `/devices`, `/sources`。
+        *   访问日志 (`/logs`): 已接入跨月分页查询。
+        *   容错：`overview` 失败不会再拖垮整个详情页。
     *   **访问日志**: 完整字段表格展示，支持分页。
     *   **编辑弹窗**: 修改短链信息。
+*   **数据统计 (Analytics):**
+    *   已从占位页改为真实聚合分析页。
+    *   展示用户级趋势、地域分布、来源分布、设备分布和 Top 链接。
+    *   来源列表已补 favicon/logo 显示与常见来源别名映射。
 *   **用户设置:** 个人资料修改、密码修改。
 
 ### ⏳ 待开发/待完善功能
-1.  **Dashboard 统计对接**: 实现聚合数据和趋势图的真实展示。
-2.  **详情页统计深度对接**: 
-    *   地图分布 (Provinces/Cities)。
-    *   设备环形图 (Devices)。
-    *   来源分析 (Sources)。
+1.  **地图分布可视化**:
+    *   当前只有省份/城市排行榜，尚未引入地图组件。
+    *   推荐后续使用 `Apache ECharts + geojson`。
+2.  **统计增强项**:
+    *   日志筛选与导出。
+    *   图表导出图片。
+    *   同比/环比说明文案。
 3.  **忘记密码流程**: 验证码 -> 重置。
 
 ## 7. 开发规范与约束
@@ -101,3 +111,57 @@
 
 ---
 **最后更新日期:** 2025年12月11日
+
+## 2026-03 Stats Update
+
+Current stats implementation status overrides earlier notes in this file.
+
+- Dashboard now uses real user aggregate endpoints:
+  - `GET /shortlinks/stats/user/overview`
+  - `GET /shortlinks/stats/user/trend`
+- Shortlink details now use:
+  - `GET /shortlinks/{code}/stats/overview`
+  - `GET /shortlinks/{code}/stats/trend`
+  - `GET /shortlinks/{code}/stats/provinces`
+  - `GET /shortlinks/{code}/stats/cities`
+  - `GET /shortlinks/{code}/stats/devices`
+  - `GET /shortlinks/{code}/stats/sources`
+  - `GET /shortlinks/{code}/stats/logs`
+- Analytics page is no longer a placeholder. It now shows user-level aggregate trend, regions, sources, devices, and top links.
+- Source lists in details and Analytics now show favicon/logo with friendly labels for common sources (微信、知乎、小红书、微博、抖音等).
+- Supported time range presets:
+  - `today`
+  - `24h`
+  - `7d`
+  - `month`
+  - `30d`
+  - `90d`
+  - `custom`
+- Raw logs and source stats support cross-month queries within the retained log window.
+- User-level source stats and hourly trend are grouped by shortlink ownership instead of `access_logs.user_id`, so anonymous visits are included correctly.
+- Demo config disables automatic raw-log table cleanup via `lifecycle.enable_log_cleanup=false`; long-term archival remains a future production concern.
+
+Recommended demo path:
+1. Login
+2. Dashboard: switch time range and verify trend changes
+3. Links list: open a hot shortlink
+4. Link details: switch time range, inspect province/city drill-down, logs, device/source distribution
+5. Analytics: show aggregate trend, distributions, and top links
+
+## 2026-03-14 UI / Auth Follow-up
+
+- Link details page: moved log pagination into the card header, and redesigned the environment card to use chart + summary + ranking.
+- Analytics page: region block now supports province/city drill-down; Top links now show favicon/logo.
+- Auth refresh hardening:
+  - request/refresh token lookup now prefers localStorage to avoid stale in-memory tokens across tabs
+  - `storage` event now syncs Zustand auth state across tabs
+  - backend logout now removes the refresh-token key by `userID`
+- Recommended product split remains:
+  - Dashboard = operational summary and actions
+  - Analytics = cross-link aggregate analysis
+- Map visualization is still pending; recommended stack is `Apache ECharts + geojson`.
+
+## 2026-03-14 Source / Region Follow-up
+
+- Source display is no longer effectively limited to a hardcoded platform list in the UI. Backend source capture still comes from the request `Referer`, while the frontend now derives a displayable registrable domain dynamically and only uses aliases for friendly labels.
+- Analytics region card now falls back to global top cities when the selected province has no city-level rows in the current range.

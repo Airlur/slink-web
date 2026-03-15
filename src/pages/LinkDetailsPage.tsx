@@ -1,11 +1,12 @@
-import { useParams, useNavigate } from 'react-router-dom';
+﻿import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { StatsRangePicker } from '@/components/StatsRangePicker';
 import { 
   Copy, Download, Edit, Loader2, ExternalLink, Calendar, 
-  Clock, MousePointerClick, Trash2, Globe, Shield, Tag, Share2,
+  Clock, MousePointerClick, Trash2, Globe, Tag, Share2,
   ChevronLeft, ChevronRight, MapPin, Monitor, Smartphone, Globe2
 } from 'lucide-react';
 import {
@@ -27,17 +28,19 @@ import { toast } from 'sonner';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, Legend
 } from 'recharts';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useState, useEffect } from 'react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useEffect, useMemo, useState } from 'react';
 import { CreateEditLinkDialog } from '@/components/CreateEditLinkDialog';
+import { SourceIdentity, getSourceDisplay } from '@/components/SourceIdentity';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
 } from "@/components/ui/alert-dialog";
 import http from '@/lib/http';
+import { buildStatsRangeParams, DEFAULT_STATS_RANGE, getStatsRangeLabel, normalizeTrendSeries, type StatsRangeValue } from '@/lib/stats';
 import type { 
   ApiResponse, Shortlink, StatsShortlinkTrendResponse, StatsLogsResponse, AccessLog,
-  StatsGeoResponse, StatsDeviceResponse, StatsSourcesResponse, DeviceDimension
+  StatsGeoResponse, StatsDeviceResponse, StatsSourcesResponse, DeviceDimension, StatsShortlinkOverviewResponse
 } from '@/types/api';
 import html2canvas from 'html2canvas';
 
@@ -69,15 +72,27 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   return null;
 };
 
+const getHost = (url: string) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+};
+
 export function LinkDetailsPage() {
   const { shortCode } = useParams<{ shortCode: string }>();
   const navigate = useNavigate();
   
   // Data States
   const [link, setLink] = useState<Shortlink | null>(null);
+  const [overview, setOverview] = useState<StatsShortlinkOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [trendData, setTrendData] = useState<any[]>([]);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [trendData, setTrendData] = useState<Array<{ key: string; label: string; value: number }>>([]);
   const [geoData, setGeoData] = useState<{name: string, value: number}[]>([]);
+  const [cityData, setCityData] = useState<{name: string, value: number}[]>([]);
   const [deviceData, setDeviceData] = useState<{name: string, value: number}[]>([]);
   const [sourceData, setSourceData] = useState<{name: string, value: number}[]>([]);
 
@@ -87,101 +102,170 @@ export function LinkDetailsPage() {
   const [logsLoading, setLogsLoading] = useState(false);
 
   // UI States
+  const [range, setRange] = useState<StatsRangeValue>(DEFAULT_STATS_RANGE);
+  const [selectedProvince, setSelectedProvince] = useState('');
   const [deviceDimension, setDeviceDimension] = useState<DeviceDimension>('device_type');
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(logPagination.total / logPagination.limit)), [logPagination.limit, logPagination.total]);
+  const totalDeviceVisits = useMemo(() => deviceData.reduce((sum, item) => sum + item.value, 0), [deviceData]);
+  const deviceBreakdown = useMemo(
+    () =>
+      deviceData.slice(0, 5).map((item) => ({
+        ...item,
+        percent: totalDeviceVisits > 0 ? Math.round((item.value / totalDeviceVisits) * 100) : 0,
+      })),
+    [deviceData, totalDeviceVisits]
+  );
 
-  // Initial Fetch (Link Info & All Stats)
+  // Initial Fetch (Link Info)
   useEffect(() => {
     if (!shortCode) return;
 
-    const fetchDetails = async () => {
+    const fetchLink = async () => {
       setLoading(true);
       try {
-        // 1. Link Info
         const linkRes = await http.get<ApiResponse<Shortlink>>(`/shortlinks/${shortCode}`);
+
         if (linkRes.data.code === 200) {
           setLink(linkRes.data.data);
         }
-
-        // 2. Parallel Stats Fetching
-        const [trendRes, geoRes, sourceRes] = await Promise.allSettled([
-          http.get<ApiResponse<StatsShortlinkTrendResponse>>(`/shortlinks/${shortCode}/stats/trend?granularity=day`),
-          http.get<ApiResponse<StatsGeoResponse>>(`/shortlinks/${shortCode}/stats/provinces`),
-          http.get<ApiResponse<StatsSourcesResponse>>(`/shortlinks/${shortCode}/stats/sources`)
-        ]);
-
-        // Trend
-        if (trendRes.status === 'fulfilled' && trendRes.value.data.data) {
-           const rawTrend = trendRes.value.data.data; 
-           setTrendData(rawTrend.map((t: any) => ({ 
-             name: t.date || t.time, 
-             clicks: t.count || t.clicks || t.value || 0 
-           })));
-        }
-
-        // Geo
-        if (geoRes.status === 'fulfilled' && geoRes.value.data.data) {
-           setGeoData(geoRes.value.data.data);
-        }
-
-        // Sources
-        if (sourceRes.status === 'fulfilled' && sourceRes.value.data.data) {
-           setSourceData(sourceRes.value.data.data);
-        }
-
       } catch (error) {
         console.error('Details load failed:', error);
+        setLink(null);
         toast.error('无法加载链接详情');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchDetails();
+    fetchLink();
   }, [shortCode]);
 
-  // Fetch Device Data when dimension changes
+  // Overview fetch should not block the entire page
   useEffect(() => {
     if (!shortCode) return;
-    const fetchDeviceData = async () => {
+
+    const fetchOverview = async () => {
+      setOverviewLoading(true);
       try {
-        const res = await http.get<ApiResponse<StatsDeviceResponse>>(`/shortlinks/${shortCode}/stats/devices?dimension=${deviceDimension}`);
-        if (res.data.code === 200 && res.data.data) {
-          setDeviceData(res.data.data);
+        const overviewRes = await http.get<ApiResponse<StatsShortlinkOverviewResponse>>(`/shortlinks/${shortCode}/stats/overview`);
+        if (overviewRes.data.code === 200) {
+          setOverview(overviewRes.data.data);
+        } else {
+          setOverview(null);
         }
-      } catch (e) {
-        console.warn('Device fetch failed', e);
+      } catch (error) {
+        console.warn('Overview load failed:', error);
+        setOverview(null);
+      } finally {
+        setOverviewLoading(false);
       }
     };
-    fetchDeviceData();
-  }, [shortCode, deviceDimension]);
+
+    fetchOverview();
+  }, [shortCode]);
+
+  // Fetch stats by range
+  useEffect(() => {
+    if (!shortCode) return;
+
+    const fetchStats = async () => {
+      setStatsLoading(true);
+      try {
+        const [trendRes, geoRes, sourceRes, deviceRes] = await Promise.all([
+          http.get<ApiResponse<StatsShortlinkTrendResponse>>(`/shortlinks/${shortCode}/stats/trend`, {
+            params: buildStatsRangeParams(range, true)
+          }),
+          http.get<ApiResponse<StatsGeoResponse>>(`/shortlinks/${shortCode}/stats/provinces`, {
+            params: buildStatsRangeParams(range)
+          }),
+          http.get<ApiResponse<StatsSourcesResponse>>(`/shortlinks/${shortCode}/stats/sources`, {
+            params: buildStatsRangeParams(range)
+          }),
+          http.get<ApiResponse<StatsDeviceResponse>>(`/shortlinks/${shortCode}/stats/devices`, {
+            params: { ...buildStatsRangeParams(range), dimension: deviceDimension }
+          })
+        ]);
+
+        if (trendRes.data.code === 200 && trendRes.data.data) {
+          setTrendData(normalizeTrendSeries(trendRes.data.data));
+        }
+        if (geoRes.data.code === 200 && geoRes.data.data) {
+          const provinces = geoRes.data.data;
+          setGeoData(provinces);
+          setSelectedProvince((current) => current && provinces.some((item) => item.name === current) ? current : (provinces[0]?.name ?? ''));
+        }
+        if (sourceRes.data.code === 200 && sourceRes.data.data) {
+          setSourceData(sourceRes.data.data);
+        }
+        if (deviceRes.data.code === 200 && deviceRes.data.data) {
+          setDeviceData(deviceRes.data.data);
+        }
+      } catch (e) {
+        console.warn('Stats fetch failed', e);
+      } finally {
+        setStatsLoading(false);
+      }
+    };
+
+    fetchStats();
+  }, [shortCode, deviceDimension, range]);
+
+  // City drill-down
+  useEffect(() => {
+    if (!shortCode || !selectedProvince) {
+      setCityData([]);
+      return;
+    }
+
+    const fetchCities = async () => {
+      try {
+        const res = await http.get<ApiResponse<StatsGeoResponse>>(`/shortlinks/${shortCode}/stats/cities`, {
+          params: { ...buildStatsRangeParams(range), province: selectedProvince }
+        });
+        if (res.data.code === 200 && res.data.data) {
+          setCityData(res.data.data);
+        }
+      } catch (e) {
+        console.warn('Cities fetch failed', e);
+        setCityData([]);
+      }
+    };
+
+    fetchCities();
+  }, [shortCode, selectedProvince, range]);
 
   // Logs Fetch
-  const fetchLogs = async (page: number) => {
-    if (!shortCode) return;
-    setLogsLoading(true);
-    try {
-      const res = await http.get<ApiResponse<StatsLogsResponse>>(`/shortlinks/${shortCode}/stats/logs`, {
-        params: { page, limit: logPagination.limit }
-      });
-      
-      if (res.data.code === 200 && res.data.data) {
-        setLogs(res.data.data.data || []);
-        if (res.data.data.pagination) {
-          setLogPagination(prev => ({ ...prev, page, total: res.data.data.pagination.total }));
-        }
-      }
-    } catch (e) {
-      console.warn('Logs fetch failed', e);
-    } finally {
-      setLogsLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchLogs(1);
-  }, [shortCode]);
+    if (!shortCode) return;
+
+    const fetchLogs = async () => {
+      setLogsLoading(true);
+      try {
+        const res = await http.get<ApiResponse<StatsLogsResponse>>(`/shortlinks/${shortCode}/stats/logs`, {
+          params: {
+            ...buildStatsRangeParams(range),
+            page: logPagination.page,
+            limit: logPagination.limit
+          }
+        });
+
+        if (res.data.code === 200 && res.data.data) {
+          setLogs(res.data.data.data || []);
+          if (res.data.data.pagination) {
+            setLogPagination(prev => ({ ...prev, total: res.data.data.pagination.total }));
+          }
+        }
+      } catch (e) {
+        console.warn('Logs fetch failed', e);
+      } finally {
+        setLogsLoading(false);
+      }
+    };
+
+    fetchLogs();
+  }, [shortCode, range, logPagination.page, logPagination.limit]);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -268,9 +352,6 @@ export function LinkDetailsPage() {
   if (!link) {
     return <div>找不到该短链接信息。</div>;
   }
-
-  const totalPages = Math.ceil(logPagination.total / logPagination.limit);
-
   return (
     <div className="space-y-6 pb-10">
       {/* 头部信息卡片 */}
@@ -283,7 +364,7 @@ export function LinkDetailsPage() {
                 {/* 网站图标 */}
                 <div className="h-10 w-10 rounded-full bg-zinc-100 flex items-center justify-center overflow-hidden border">
                    <img
-                      src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=64`}
+                      src={`https://www.google.com/s2/favicons?domain=${getHost(link.originalUrl)}&sz=64`}
                       alt="Icon"
                       className="h-6 w-6 object-cover"
                       onError={(e) => { e.currentTarget.src = '/assets/favicon.svg'; }}
@@ -297,9 +378,7 @@ export function LinkDetailsPage() {
                     ) : (
                       <Badge variant="destructive">失效</Badge>
                     )}
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Shield className="h-3 w-3" /> 公开访问
-                    </span>
+                    <span className="text-xs text-muted-foreground">公开访问</span>
                   </div>
                 </div>
               </div>
@@ -346,7 +425,7 @@ export function LinkDetailsPage() {
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground flex items-center gap-1"><MousePointerClick className="h-3 w-3" /> 总点击数</p>
-                <p className="text-sm font-medium">{link.clickCount || 0}</p>
+                <p className="text-sm font-medium">{overview?.totalClicks ?? (link.clickCount || 0)}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground flex items-center gap-1"><Tag className="h-3 w-3" /> 标签</p>
@@ -357,6 +436,23 @@ export function LinkDetailsPage() {
                     <span className="text-sm text-muted-foreground">-</span>
                   )}
                 </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="rounded-xl border bg-card p-4">
+                <p className="text-xs text-muted-foreground">今日点击</p>
+                <p className="mt-2 text-xl font-semibold">{overviewLoading ? '-' : overview?.clicksToday ?? 0}</p>
+              </div>
+              <div className="rounded-xl border bg-card p-4">
+                <p className="text-xs text-muted-foreground">Top 区域</p>
+                <p className="mt-2 text-xl font-semibold">{overviewLoading ? '-' : overview?.topRegion || '暂无数据'}</p>
+              </div>
+              <div className="rounded-xl border bg-card p-4">
+                <p className="text-xs text-muted-foreground">Top 来源</p>
+                <p className="mt-2 truncate text-xl font-semibold">
+                  {overviewLoading ? '-' : overview?.topSource ? getSourceDisplay(overview.topSource).label : '暂无数据'}
+                </p>
               </div>
             </div>
           </div>
@@ -389,14 +485,14 @@ export function LinkDetailsPage() {
                 </p>
                 <div className="flex items-center gap-1.5 mt-2 opacity-70">
                   <img 
-                    src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`} 
+                    src={`https://www.google.com/s2/favicons?domain=${getHost(link.originalUrl)}&sz=32`} 
                     alt="Favicon"
                     className="w-3.5 h-3.5 rounded-sm"
                     crossOrigin="anonymous"
                     onError={(e) => { e.currentTarget.style.display = 'none'; }}
                   />
                   <p className="text-[10px] text-muted-foreground uppercase font-medium">
-                    {new URL(link.originalUrl).hostname}
+                    {getHost(link.originalUrl)}
                   </p>
                 </div>
               </div>
@@ -437,12 +533,12 @@ export function LinkDetailsPage() {
                        </p>
                        <div className="flex items-center gap-2 mt-auto pt-3">
                           <img 
-                            src={`https://www.google.com/s2/favicons?domain=${new URL(link.originalUrl).hostname}&sz=32`} 
+                            src={`https://www.google.com/s2/favicons?domain=${getHost(link.originalUrl)}&sz=32`} 
                             className="w-4 h-4 rounded-sm"
                             crossOrigin="anonymous"
                           />
                           <span className="text-xs text-zinc-400 uppercase font-bold tracking-wide">
-                            {new URL(link.originalUrl).hostname}
+                            {getHost(link.originalUrl)}
                           </span>
                        </div>
                     </div>
@@ -494,13 +590,24 @@ export function LinkDetailsPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* 流量趋势 */}
         <Card className="lg:col-span-2 rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-          <CardHeader>
-            <CardTitle>流量趋势</CardTitle>
-            <CardDescription>最近30天点击量</CardDescription>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>流量趋势</CardTitle>
+              <CardDescription>{getStatsRangeLabel(range)} 点击量</CardDescription>
+            </div>
+            <StatsRangePicker
+              value={range}
+              onChange={(nextRange) => {
+                setLogPagination((prev) => ({ ...prev, page: 1 }));
+                setRange(nextRange);
+              }}
+            />
           </CardHeader>
           <CardContent>
             <div className="h-[300px]">
-              {trendData.length > 0 ? (
+              {statsLoading ? (
+                <div className="flex h-full items-center justify-center text-muted-foreground">加载趋势数据...</div>
+              ) : trendData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={trendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                     <defs>
@@ -510,20 +617,16 @@ export function LinkDetailsPage() {
                       </linearGradient>
                     </defs>
                     <XAxis 
-                      dataKey="name" 
+                      dataKey="label" 
                       stroke="#888888" 
                       fontSize={12} 
                       tickLine={false} 
                       axisLine={false}
-                      tickFormatter={(val) => {
-                         const d = new Date(val);
-                         return !isNaN(d.getTime()) ? `${d.getMonth()+1}-${d.getDate()}` : val;
-                      }}
                     />
                     <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
                     <CartesianGrid vertical={false} strokeDasharray="3 3" />
                     <Tooltip content={<CustomTooltip />} />
-                    <Area type="monotone" dataKey="clicks" stroke="#8884d8" fillOpacity={1} fill="url(#colorClicks)" />
+                    <Area type="monotone" dataKey="value" stroke="#8884d8" fillOpacity={1} fill="url(#colorClicks)" />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
@@ -537,22 +640,51 @@ export function LinkDetailsPage() {
         <div className="space-y-6">
           <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
             <CardHeader>
-              <CardTitle>地理分布 (Top Province)</CardTitle>
+              <CardTitle>地理分布</CardTitle>
+              <CardDescription>点击最多的省份与城市</CardDescription>
             </CardHeader>
             <CardContent>
-              {geoData.length > 0 ? (
-                <div className="space-y-3">
-                  {geoData.slice(0, 5).map((item, index) => (
-                    <div key={item.name} className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded bg-muted text-[10px] font-medium text-muted-foreground">
-                          {index + 1}
+              {statsLoading ? (
+                <div className="text-sm text-muted-foreground">加载地理数据...</div>
+              ) : geoData.length > 0 ? (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Top Province</p>
+                    {geoData.slice(0, 6).map((item, index) => (
+                      <button
+                        key={item.name}
+                        type="button"
+                        onClick={() => setSelectedProvince(item.name)}
+                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
+                          selectedProvince === item.name ? 'bg-zinc-900 text-white' : 'bg-muted/30 hover:bg-muted/50'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="text-xs opacity-70">{index + 1}</span>
+                          {item.name || 'Unknown'}
                         </span>
-                        <span>{item.name || 'Unknown'}</span>
-                      </div>
-                      <span className="font-mono text-muted-foreground">{item.value}</span>
-                    </div>
-                  ))}
+                        <span className="font-mono">{item.value}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {selectedProvince ? `${selectedProvince} 城市分布` : 'Top Cities'}
+                    </p>
+                    {cityData.length > 0 ? (
+                      cityData.slice(0, 6).map((item) => (
+                        <div key={item.name} className="flex items-center justify-between rounded-lg bg-muted/20 px-3 py-2 text-sm">
+                          <span>{item.name || 'Unknown'}</span>
+                          <span className="font-mono text-muted-foreground">{item.value}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-lg bg-muted/20 px-3 py-4 text-sm text-muted-foreground">当前省份暂无城市明细</div>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div className="h-[200px] flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
@@ -564,10 +696,13 @@ export function LinkDetailsPage() {
 
           <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
             <CardHeader>
-              <CardTitle>来源分析 (Top Sources)</CardTitle>
+              <CardTitle>来源分析</CardTitle>
+              <CardDescription>{getStatsRangeLabel(range)} Top Sources</CardDescription>
             </CardHeader>
             <CardContent>
-               {sourceData.length > 0 ? (
+               {statsLoading ? (
+                <div className="text-sm text-muted-foreground">加载来源数据...</div>
+               ) : sourceData.length > 0 ? (
                 <div className="space-y-3">
                   {sourceData.slice(0, 5).map((item, index) => (
                     <div key={item.name} className="flex items-center justify-between text-sm">
@@ -575,7 +710,7 @@ export function LinkDetailsPage() {
                         <span className="flex h-5 w-5 items-center justify-center rounded bg-muted text-[10px] font-medium text-muted-foreground">
                           {index + 1}
                         </span>
-                        <span className="truncate max-w-[180px]" title={item.name}>{item.name === 'direct' ? '直接访问' : item.name}</span>
+                        <SourceIdentity source={item.name} labelClassName="max-w-[180px]" />
                       </div>
                       <span className="font-mono text-muted-foreground">{item.value}</span>
                     </div>
@@ -593,7 +728,10 @@ export function LinkDetailsPage() {
         {/* 右列：设备/环境分布 */}
         <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50 flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle>环境分布</CardTitle>
+            <div>
+              <CardTitle>环境分布</CardTitle>
+              <CardDescription>{getStatsRangeLabel(range)}</CardDescription>
+            </div>
             <Tabs 
               value={deviceDimension} 
               onValueChange={(v) => setDeviceDimension(v as DeviceDimension)} 
@@ -607,28 +745,66 @@ export function LinkDetailsPage() {
             </Tabs>
           </CardHeader>
           <CardContent className="flex-1 min-h-[300px]">
-            {deviceData.length > 0 ? (
-               <div className="h-[300px] w-full">
-                 <ResponsiveContainer width="100%" height="100%">
+            {statsLoading ? (
+              <div className="h-full flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
+                <Monitor className="mr-2 h-4 w-4" /> 加载设备数据...
+              </div>
+            ) : deviceData.length > 0 ? (
+              <div className="grid h-full gap-6 xl:grid-cols-[280px_minmax(0,1fr)] xl:items-center">
+                <div className="h-[260px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
                         data={deviceData}
                         cx="50%"
-                        cy="50%"
+                        cy="44%"
                         innerRadius={60}
-                        outerRadius={80}
+                        outerRadius={82}
                         paddingAngle={5}
                         dataKey="value"
                       >
-                        {deviceData.map((entry, index) => (
+                        {deviceData.map((_, index) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} strokeWidth={0} />
                         ))}
                       </Pie>
                       <Tooltip content={<CustomTooltip />} />
                       <Legend verticalAlign="bottom" height={36} iconType="circle" />
                     </PieChart>
-                 </ResponsiveContainer>
-               </div>
+                  </ResponsiveContainer>
+                </div>
+                <div className="space-y-4">
+                  <div className="rounded-xl border bg-muted/10 p-4">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">环境摘要</p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="text-2xl font-semibold">{totalDeviceVisits}</p>
+                        <p className="text-xs text-muted-foreground">当前范围内已统计访问</p>
+                      </div>
+                      <div>
+                        <p className="text-2xl font-semibold">{deviceBreakdown[0]?.percent ?? 0}%</p>
+                        <p className="text-xs text-muted-foreground">Top 环境占比</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {deviceBreakdown.map((item, index) => (
+                      <div key={item.name} className="flex items-center justify-between rounded-lg bg-muted/20 px-3 py-2.5 text-sm">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                          />
+                          <span className="truncate">{item.name || 'Unknown'}</span>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-mono text-xs text-muted-foreground">{item.percent}%</p>
+                          <p className="font-medium">{item.value}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             ) : (
               <div className="h-full flex items-center justify-center text-muted-foreground text-sm bg-muted/20 rounded-md">
                 <Monitor className="mr-2 h-4 w-4" /> 暂无设备数据
@@ -640,15 +816,40 @@ export function LinkDetailsPage() {
 
       {/* 访问日志 (严格独立列) */}
       <Card className="rounded-xl border-zinc-200/50 dark:border-zinc-800/50">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>访问日志</CardTitle>
-          <div className="text-xs text-muted-foreground">共 {logPagination.total} 条记录</div>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle>访问日志</CardTitle>
+            <CardDescription>{getStatsRangeLabel(range)} 共 {logPagination.total} 条记录</CardDescription>
+          </div>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-end gap-2 self-end sm:self-start">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setLogPagination(prev => ({ ...prev, page: prev.page - 1 }))}
+                disabled={logPagination.page <= 1 || logsLoading}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="min-w-[52px] text-center text-sm text-muted-foreground">
+                {logPagination.page} / {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setLogPagination(prev => ({ ...prev, page: prev.page + 1 }))}
+                disabled={logPagination.page >= totalPages || logsLoading}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </CardHeader>
         <CardContent>
           {logsLoading ? (
              <div className="py-8 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
           ) : logs.length === 0 ? (
-             <div className="py-8 text-center text-muted-foreground text-sm">暂无访问日志</div>
+             <div className="py-8 text-center text-muted-foreground text-sm">当前范围内暂无访问日志</div>
           ) : (
             <div className="rounded-md border overflow-x-auto">
               <Table>
@@ -688,30 +889,6 @@ export function LinkDetailsPage() {
             </div>
           )}
 
-          {/* 分页组件 */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-end space-x-2 mt-4 pt-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => fetchLogs(logPagination.page - 1)}
-                disabled={logPagination.page <= 1 || logsLoading}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {logPagination.page} / {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => fetchLogs(logPagination.page + 1)}
-                disabled={logPagination.page >= totalPages || logsLoading}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
         </CardContent>
       </Card>
       

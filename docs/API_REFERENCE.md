@@ -509,3 +509,31 @@
 - **URL**: `/api/v1/admin/users/{id}/session`
 - **Method**: `DELETE`
 - **Auth**: 🔒 管理员权限
+
+## 5.7 2026-03 Stats API Update
+
+User aggregate analytics endpoints:
+- `GET /api/v1/shortlinks/stats/user/overview`
+- `GET /api/v1/shortlinks/stats/user/trend`
+- `GET /api/v1/shortlinks/stats/user/regions`
+- `GET /api/v1/shortlinks/stats/user/devices`
+- `GET /api/v1/shortlinks/stats/user/sources`
+- `GET /api/v1/shortlinks/stats/user/top-links`
+
+Supported query params for trend and aggregate analytics:
+- `period=today|24h|7d|month|30d|90d|custom`
+- `granularity=hour|day|auto`
+- `start_date=YYYY-MM-DD`
+- `end_date=YYYY-MM-DD`
+
+Supported query params for shortlink detail analytics:
+- `GET /api/v1/shortlinks/{short_code}/stats/trend`: same range params as above
+- `GET /api/v1/shortlinks/{short_code}/stats/provinces`: `period/start_date/end_date`
+- `GET /api/v1/shortlinks/{short_code}/stats/cities`: `province` plus `period/start_date/end_date`
+- `GET /api/v1/shortlinks/{short_code}/stats/devices`: `dimension=device_type|os|os_version|browser` plus `period/start_date/end_date`
+- `GET /api/v1/shortlinks/{short_code}/stats/sources`: `period/start_date/end_date`
+- `GET /api/v1/shortlinks/{short_code}/stats/logs`: `page`, `limit`, `period/start_date/end_date`
+
+Notes:
+- Logs and sources now support cross-month queries.
+- Raw log availability is still limited by backend retention policy.
