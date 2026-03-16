@@ -6,25 +6,28 @@ SLINK 是一个基于现代 Web 技术栈构建的高性能短链接管理 SaaS 
 
 *   **极简美学**: 采用黑白灰为主的色彩体系，结合玻璃拟态与细腻的微交互，打造消费级产品的视觉体验。
 *   **高性能**: 基于 React 19 + Vite 构建，秒级加载，丝滑流畅。
-*   **数据可视化**: 深度定制的 Recharts 图表，提供平滑曲线、渐变填充和交互式 Tooltip，让数据一目了然。
-*   **智能分析**: 提供地理分布、设备来源、时间趋势等多维度流量分析。
-*   **个性化定制**: 支持自定义短码、有效期设置、标签管理以及社交分享卡片（OG Card）预览配置。
+*   **运营总览**: Dashboard 聚焦 KPI + 核心趋势 + 运营动作卡片（即将过期 / 增长最快 / 零点击）。
+*   **聚合分析**: Analytics 提供趋势、地域（列表/中国/世界地图）、来源分布与来源趋势、设备、Top 链接、标签分析。
+*   **单链洞察**: 详情页提供趋势、地域、来源、设备、访问日志、地图视图与账号对比 KPI。
+*   **统一时间范围**: today / 24h / 7d / month / 30d / 90d / custom 一致驱动所有统计模块。
+*   **个性化定制**: 支持自定义短码、有效期、标签管理及社交分享卡片配置。
 
 ## 🛠️ 技术栈
 
 本项目采用目前前端领域最前沿且稳定的技术组合：
 
-*   **核心框架**: [React 19](https://react.dev/) + [Vite](https://vitejs.dev/) + [TypeScript](https://www.typescriptlang.org/)
-*   **UI 组件库**: [Tailwind CSS](https://tailwindcss.com/) + [Shadcn/ui](https://ui.shadcn.com/) (Radix Primitives)
-*   **图标库**: [Lucide React](https://lucide.dev/) (统一配置 `stroke-width={1.5}`)
+*   **核心框架**: React 19 + Vite + TypeScript
+*   **UI 组件库**: Tailwind CSS + Shadcnui
+*   **图标库**: Lucide React
 *   **状态管理**:
-    *   服务端状态: [TanStack Query v5](https://tanstack.com/query/latest)
-    *   客户端状态: [Zustand](https://github.com/pmndrs/zustand)
-*   **路由**: [React Router](https://reactrouter.com/)
-*   **表单处理**: [React Hook Form](https://react-hook-form.com/) + [Zod](https://zod.dev/)
-*   **图表**: [Recharts](https://recharts.org/)
-*   **HTTP 请求**: [Axios](https://axios-http.com/)
-*   **动画**: [Framer Motion](https://www.framer.com/motion/)
+    *   服务端状态: TanStack Query v5
+    *   客户端状态: Zustand
+*   **路由**: React Router
+*   **表单处理**: React Hook Form + Zod
+*   **图表**: Recharts + Apache ECharts（地图）
+*   **HTTP 请求**: Axios
+*   **动画**: Framer Motion
+*   **其他**: html2canvas（分享卡片生成）
 
 ## 📂 目录结构
 
@@ -37,10 +40,10 @@ E:\WebProject\slink-web\
 │   │   ├── ui/          # Shadcn 基础组件
 │   │   └── ...          # 业务组件
 │   ├── lib/             # 工具函数 (utils.ts, axios 封装)
-│   ├── hooks/           # 自定义 React Hooks (待创建)
-│   ├── pages/           # 页面组件 (待创建)
-│   ├── types/           # TypeScript 类型定义 (待创建)
-│   ├── store/           # Zustand 状态存储 (待创建)
+│   ├── hooks/           # 自定义 React Hooks
+│   ├── pages/           # 页面组件 (Dashboard/Analytics/Details/Auth 等)
+│   ├── types/           # TypeScript 类型定义
+│   ├── store/           # Zustand 状态存储
 │   ├── App.tsx          # 根组件
 │   └── main.tsx         # 入口文件
 ├── docs/                # 项目文档
@@ -85,4 +88,3 @@ npm run build
 ## 🤝 贡献
 
 本项目为私有开发项目。
-
