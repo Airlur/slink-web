@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { StatsRangePicker } from '@/components/StatsRangePicker';
+import { AiInsightLauncher } from '@/components/AiInsightLauncher';
 import { 
   Copy, Download, Edit, Loader2, ExternalLink, Calendar, 
   Clock, MousePointerClick, Trash2, Globe, Tag, Share2,
@@ -121,6 +122,7 @@ export function LinkDetailsPage() {
   const [deviceDimension, setDeviceDimension] = useState<DeviceDimension>('device_type');
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const rangeLabel = getStatsRangeLabel(range);
   const totalPages = useMemo(() => Math.max(1, Math.ceil(logPagination.total / logPagination.limit)), [logPagination.limit, logPagination.total]);
   const totalDeviceVisits = useMemo(() => deviceData.reduce((sum, item) => sum + item.value, 0), [deviceData]);
   const deviceBreakdown = useMemo(
@@ -147,6 +149,79 @@ export function LinkDetailsPage() {
   );
   const effectiveChinaMapData = hasRenderableChinaMapData ? chinaMapData : chinaFallbackData;
   const isChinaMapFallbackActive = !hasRenderableChinaMapData && chinaFallbackData.length > 0;
+  const insightModules = useMemo(
+    () => [
+      {
+        id: 'link',
+        label: '链接概况',
+        data: {
+          shortCode: link?.shortCode ?? shortCode ?? '',
+          originalUrl: link?.originalUrl ?? '',
+          status: link?.status === 1 ? '有效' : '失效',
+          createdAt: link?.createdAt ?? link?.created_at ?? '',
+          expireAt: link?.expireAt ?? '',
+          tags: link?.tags ?? [],
+        },
+      },
+      {
+        id: 'overview',
+        label: '概览',
+        data: overview ?? {},
+      },
+      {
+        id: 'compare',
+        label: '对比指标',
+        data: compare ?? {},
+      },
+      {
+        id: 'trend',
+        label: '趋势',
+        data: {
+          points: trendData.slice(-14).map((point) => ({
+            time: point.label,
+            clicks: point.value,
+          })),
+        },
+      },
+      {
+        id: 'geo',
+        label: '地域分布',
+        data: {
+          selectedProvince,
+          provinces: geoData.slice(0, 6).map((item) => ({ name: item.name, value: item.value })),
+          cities: cityData.slice(0, 6).map((item) => ({ name: item.name, value: item.value })),
+        },
+      },
+      {
+        id: 'sources',
+        label: '来源分析',
+        data: sourceData.slice(0, 6).map((item) => ({ name: item.name, value: item.value })),
+      },
+      {
+        id: 'devices',
+        label: '环境分布',
+        data: {
+          dimension: deviceDimension,
+          totalVisits: totalDeviceVisits,
+          items: deviceData.slice(0, 6).map((item) => ({ name: item.name, value: item.value })),
+        },
+      },
+    ],
+    [
+      cityData,
+      compare,
+      deviceData,
+      deviceDimension,
+      geoData,
+      link,
+      overview,
+      selectedProvince,
+      shortCode,
+      sourceData,
+      totalDeviceVisits,
+      trendData,
+    ]
+  );
 
   // Initial Fetch (Link Info)
   useEffect(() => {
@@ -1052,6 +1127,8 @@ export function LinkDetailsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AiInsightLauncher title="链接详情" rangeLabel={rangeLabel} modules={insightModules} />
     </div>
   );
 }

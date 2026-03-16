@@ -1,9 +1,62 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from "path"
 
+const aiProxyPlugin = (): Plugin => ({
+  name: 'ai-proxy',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (!req.url?.startsWith('/ai/proxy')) {
+        next();
+        return;
+      }
+      if (req.method !== 'POST') {
+        res.statusCode = 405;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: 'Method not allowed' }));
+        return;
+      }
+
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+      });
+      req.on('end', async () => {
+        try {
+          const parsed = body ? JSON.parse(body) : {};
+          const { targetUrl, apiKey, payload } = parsed ?? {};
+          if (!targetUrl || !apiKey || !payload) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Missing targetUrl, apiKey, or payload' }));
+            return;
+          }
+
+          const upstream = await fetch(targetUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify(payload),
+          });
+
+          const text = await upstream.text();
+          res.statusCode = upstream.status;
+          res.setHeader('Content-Type', upstream.headers.get('content-type') ?? 'application/json');
+          res.end(text);
+        } catch (error) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Proxy error' }));
+        }
+      });
+    });
+  },
+})
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), aiProxyPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

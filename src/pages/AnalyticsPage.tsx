@@ -19,6 +19,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { AiInsightLauncher } from '@/components/AiInsightLauncher';
 import { SourceIdentity, getSourceDisplay } from '@/components/SourceIdentity';
 import { StatsGeoMap, hasRenderableMapPoint } from '@/components/StatsGeoMap';
 import { StatsRangePicker } from '@/components/StatsRangePicker';
@@ -115,6 +116,7 @@ export function AnalyticsPage() {
   const [tagPerformance, setTagPerformance] = useState<TagPerformanceResponse>([]);
   const [selectedProvince, setSelectedProvince] = useState('');
   const [cityScope, setCityScope] = useState<'province' | 'global'>('province');
+  const rangeLabel = getStatsRangeLabel(range);
 
   useEffect(() => {
     const fetchAnalytics = async () => {
@@ -360,6 +362,105 @@ export function AnalyticsPage() {
         color: TAG_COLORS[index % TAG_COLORS.length],
       })),
     [tagPerformance]
+  );
+
+  const insightModules = useMemo(
+    () => [
+      {
+        id: 'overview',
+        label: '概览',
+        data: {
+          rangeClicks,
+          clicksToday: overview?.clicksToday ?? 0,
+          totalLinks: overview?.totalLinks ?? 0,
+          totalClicks: overview?.totalClicks ?? 0,
+        },
+      },
+      {
+        id: 'trend',
+        label: '趋势',
+        data: {
+          points: trendData.slice(-14).map((point) => ({
+            time: point.label,
+            clicks: point.value,
+          })),
+        },
+      },
+      {
+        id: 'geo',
+        label: '地域分布',
+        data: {
+          selectedProvince,
+          scope: cityScope,
+          provinces: regionData.slice(0, 8).map((item) => ({ name: item.name, value: item.value })),
+          cities: cityData.slice(0, 6).map((item) => ({ name: item.name, value: item.value })),
+        },
+      },
+      {
+        id: 'sources',
+        label: '来源分布',
+        data: sourceData.slice(0, 8).map((item) => ({ name: item.name, value: item.value })),
+      },
+      {
+        id: 'sourceTrend',
+        label: '来源趋势',
+        data: {
+          granularity: sourceTrend?.granularity ?? '',
+          series: (sourceTrend?.series ?? []).slice(0, 5).map((series) => ({
+            source: getSourceDisplay(series.source).label,
+            rawSource: series.source,
+            points: series.points.slice(-7).map((point) => ({
+              time: point.time,
+              count: point.count,
+            })),
+          })),
+        },
+      },
+      {
+        id: 'topLinks',
+        label: 'Top 链接',
+        data: topLinks.slice(0, 5).map((item) => ({
+          shortCode: item.shortCode,
+          originalUrl: item.originalUrl,
+          clickCount: item.clickCount,
+        })),
+      },
+      {
+        id: 'tags',
+        label: '标签分析',
+        data: tagPerformance.slice(0, 8).map((item) => ({
+          tag: item.tag || '未分类',
+          clicks: item.clicks,
+          linkCount: item.linkCount,
+          avgClicksPerLink: Number(item.avgClicksPerLink.toFixed(1)),
+        })),
+      },
+      {
+        id: 'devices',
+        label: '环境分布',
+        data: {
+          dimension: deviceDimension,
+          totalVisits: totalDeviceVisits,
+          items: deviceData.slice(0, 8).map((item) => ({ name: item.name, value: item.value })),
+        },
+      },
+    ],
+    [
+      cityData,
+      cityScope,
+      deviceData,
+      deviceDimension,
+      overview,
+      rangeClicks,
+      regionData,
+      selectedProvince,
+      sourceData,
+      sourceTrend,
+      tagPerformance,
+      topLinks,
+      totalDeviceVisits,
+      trendData,
+    ]
   );
 
   return (
@@ -806,6 +907,8 @@ export function AnalyticsPage() {
           </Card>
         </div>
       </div>
+
+      <AiInsightLauncher title="Analytics" rangeLabel={rangeLabel} modules={insightModules} />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { ArrowUpRight, Link as LinkIcon, Loader2, MousePointerClick, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { AiInsightLauncher } from '@/components/AiInsightLauncher';
 import { StatsRangePicker } from '@/components/StatsRangePicker';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import http from '@/lib/http';
@@ -120,6 +121,54 @@ export function DashboardPage() {
   const [trendData, setTrendData] = useState<NormalizedTrendPoint[]>([]);
   const [actions, setActions] = useState<DashboardActionsResponse>(EMPTY_ACTIONS);
 
+  const rangeLabel = getStatsRangeLabel(range);
+
+  const insightModules = [
+    {
+      id: 'overview',
+      label: '概览',
+      data: {
+        totalLinks: overview.totalLinks,
+        totalClicks: overview.totalClicks,
+        clicksToday: overview.clicksToday,
+        growthRate: overview.growthRate ?? 0,
+      },
+    },
+    {
+      id: 'trend',
+      label: '趋势',
+      data: {
+        points: trendData.slice(-14).map((point) => ({
+          time: point.label,
+          clicks: point.value,
+        })),
+      },
+    },
+    {
+      id: 'actions',
+      label: '运营动作',
+      data: {
+        expiringSoon: actions.expiringSoon.slice(0, 5).map((item) => ({
+          shortCode: item.shortCode,
+          remainingDays: item.remainingDays,
+          clickCount: item.clickCount,
+        })),
+        risingLinks: actions.risingLinks.slice(0, 5).map((item) => ({
+          shortCode: item.shortCode,
+          currentClicks: item.currentClicks,
+          previousClicks: item.previousClicks,
+          deltaClicks: item.deltaClicks,
+          growthRate: item.growthRate,
+        })),
+        zeroClickLinks: actions.zeroClickLinks.slice(0, 5).map((item) => ({
+          shortCode: item.shortCode,
+          ageDays: item.ageDays,
+          createdAt: item.createdAt,
+        })),
+      },
+    },
+  ];
+
   useEffect(() => {
     const fetchDashboardData = async () => {
       setLoading(true);
@@ -212,7 +261,7 @@ export function DashboardPage() {
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-lg">核心流量趋势</CardTitle>
-            <CardDescription>{getStatsRangeLabel(range)}</CardDescription>
+            <CardDescription>{rangeLabel}</CardDescription>
           </div>
           <StatsRangePicker value={range} onChange={setRange} />
         </CardHeader>
@@ -281,7 +330,7 @@ export function DashboardPage() {
 
           <DashboardActionCard
             title="增长最快链接"
-            description={`${getStatsRangeLabel(range)} 对比上一等长窗口`}
+            description={`${rangeLabel} 对比上一等长窗口`}
             loading={actionsLoading}
             error={actionsError}
             emptyText="当前时间范围内没有可识别的增长链接"
@@ -356,6 +405,7 @@ export function DashboardPage() {
         </div>
       </div>
 
+      <AiInsightLauncher title="Dashboard" rangeLabel={rangeLabel} modules={insightModules} />
     </div>
   );
 }

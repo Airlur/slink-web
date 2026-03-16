@@ -14,7 +14,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Separator } from '@/components/ui/separator';
 import { useAuthStore } from '@/store/auth';
 import http from '@/lib/http';
 import { toast } from 'sonner';
@@ -105,14 +104,6 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-medium">设置</h3>
-        <p className="text-sm text-muted-foreground">
-          管理您的账户设置和偏好。
-        </p>
-      </div>
-      <Separator />
-      
       <Tabs defaultValue="profile" className="space-y-4">
         <TabsList>
           <TabsTrigger value="profile">个人资料</TabsTrigger>
