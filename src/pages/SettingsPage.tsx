@@ -20,6 +20,7 @@ import http from '@/lib/http';
 import { toast } from 'sonner';
 import { type ApiResponse } from '@/types/api';
 import { useNavigate } from 'react-router-dom';
+import { AiProviderSettings } from '@/components/AiProviderSettings';
 
 // 个人资料表单 Schema
 const profileSchema = z.object({
@@ -116,6 +117,7 @@ export function SettingsPage() {
         <TabsList>
           <TabsTrigger value="profile">个人资料</TabsTrigger>
           <TabsTrigger value="account">账户安全</TabsTrigger>
+          <TabsTrigger value="ai">AI 服务商</TabsTrigger>
         </TabsList>
         
         <TabsContent value="profile">
@@ -253,6 +255,10 @@ export function SettingsPage() {
               </Form>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="ai">
+          <AiProviderSettings />
         </TabsContent>
       </Tabs>
     </div>
