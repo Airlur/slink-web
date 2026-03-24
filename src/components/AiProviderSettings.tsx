@@ -18,9 +18,17 @@ type AiProviderConfig = {
   enabled: boolean;
   models: string[];
   defaultModel: string;
+  modelDiscoverySupported?: boolean | null;
 };
 
 type ProviderStatus = 'idle' | 'testing' | 'syncing';
+
+type AiProxyRequest = {
+  targetUrl: string;
+  apiKey: string;
+  method?: 'GET' | 'POST';
+  payload?: unknown;
+};
 
 const STORAGE_KEY = 'slink.ai.providers';
 const AUTOCOMPLETE_OFF = 'new-password';
@@ -79,6 +87,11 @@ const getModelGroup = (model: string) => {
 
 const getModelElementId = (providerId: string, model: string) => `model-${providerId}-${encodeURIComponent(model)}`;
 
+const sortModels = (models: string[]) =>
+  Array.from(new Set(models.map((model) => model.trim()).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b, 'zh-CN', { sensitivity: 'base' })
+  );
+
 const loadProviders = (): AiProviderConfig[] => {
   if (typeof window === 'undefined') {
     return [];
@@ -92,15 +105,17 @@ const loadProviders = (): AiProviderConfig[] => {
     if (!Array.isArray(parsed)) {
       return [];
     }
-    return parsed.map((item) => ({
-      id: String(item.id ?? createProviderId()),
-      name: String(item.name ?? ''),
-      baseUrl: String(item.baseUrl ?? ''),
-      apiKey: String(item.apiKey ?? ''),
-      enabled: Boolean(item.enabled ?? true),
-      models: Array.isArray(item.models) ? item.models.map((model: string) => String(model)) : [],
-      defaultModel: String(item.defaultModel ?? ''),
-    }));
+      return parsed.map((item) => ({
+        id: String(item.id ?? createProviderId()),
+        name: String(item.name ?? ''),
+        baseUrl: String(item.baseUrl ?? ''),
+        apiKey: String(item.apiKey ?? ''),
+        enabled: Boolean(item.enabled ?? true),
+        models: Array.isArray(item.models) ? item.models.map((model: string) => String(model)) : [],
+        defaultModel: String(item.defaultModel ?? ''),
+        modelDiscoverySupported:
+          typeof item.modelDiscoverySupported === 'boolean' ? item.modelDiscoverySupported : null,
+      }));
   } catch {
     return [];
   }
@@ -125,8 +140,8 @@ const extractModels = (payload: any) => {
       }
       return '';
     })
-    .filter(Boolean);
-  return Array.from(new Set(ids));
+    .filter((item: string): item is string => Boolean(item));
+  return Array.from(new Set<string>(ids));
 };
 
 const resolveDefaultModel = (models: string[], current: string) => {
@@ -134,6 +149,36 @@ const resolveDefaultModel = (models: string[], current: string) => {
     return current;
   }
   return models[0] ?? '';
+};
+
+const buildConnectionTestPayload = (model: string) => ({
+  model,
+  messages: [{ role: 'user', content: 'ping' }],
+  temperature: 0,
+  max_tokens: 1,
+});
+
+const extractErrorMessage = async (response: Response) => {
+  const contentType = response.headers.get('content-type') ?? '';
+  try {
+    if (contentType.includes('application/json')) {
+      const payload = await response.json();
+      const message =
+        payload?.error?.message ??
+        payload?.error?.msg ??
+        payload?.message ??
+        payload?.error ??
+        payload?.detail;
+      if (typeof message === 'string' && message.trim()) {
+        return message.trim();
+      }
+      return JSON.stringify(payload);
+    }
+    const text = await response.text();
+    return text.trim();
+  } catch {
+    return '';
+  }
 };
 
 const shouldDisableAutofill = (event: React.FocusEvent<HTMLInputElement>) => {
@@ -158,6 +203,7 @@ export function AiProviderSettings() {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [activeGroup, setActiveGroup] = useState<string>('全部');
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
+  const [manualModel, setManualModel] = useState('');
 
   useEffect(() => {
     if (providers.length === 0) {
@@ -227,6 +273,10 @@ export function AiProviderSettings() {
     return () => cancelAnimationFrame(handle);
   }, [activeGroup, groupedModels, modelQuery, pendingScrollId]);
 
+  useEffect(() => {
+    setManualModel('');
+  }, [selectedId]);
+
   const updateProvider = (id: string, patch: Partial<AiProviderConfig>) => {
     setProviders((prev) => {
       const next = prev.map((provider) => (provider.id === id ? { ...provider, ...patch } : provider));
@@ -244,6 +294,7 @@ export function AiProviderSettings() {
       enabled: true,
       models: [],
       defaultModel: '',
+      modelDiscoverySupported: null,
     };
     setProviders((prev) => {
       const next = [...prev, newProvider];
@@ -284,7 +335,7 @@ export function AiProviderSettings() {
     });
   };
 
-  const handleDragStart = (event: React.DragEvent<HTMLButtonElement>, id: string) => {
+  const handleDragStart = (event: React.DragEvent<HTMLSpanElement>, id: string) => {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', id);
     setDraggingId(id);
@@ -338,6 +389,22 @@ export function AiProviderSettings() {
     setCollapsedGroups((prev) => ({ ...prev, [group]: !prev[group] }));
   };
 
+  const requestAiProxy = async ({ targetUrl, apiKey, method = 'POST', payload }: AiProxyRequest) => {
+    const response = await fetch('/ai/proxy', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        targetUrl,
+        apiKey,
+        method,
+        payload,
+      }),
+    });
+    return response;
+  };
+
   const focusDefaultModel = () => {
     if (!selectedProvider?.defaultModel) {
       return;
@@ -350,41 +417,103 @@ export function AiProviderSettings() {
     setPendingScrollId(getModelElementId(selectedProvider.id, model));
   };
 
-  const fetchModels = async (provider: AiProviderConfig, applyModels: boolean) => {
+  const addManualModel = (provider: AiProviderConfig) => {
+    const model = manualModel.trim();
+    if (!model) {
+      toast.error('请输入模型名称');
+      return;
+    }
+    if (provider.models.includes(model)) {
+      updateProvider(provider.id, {
+        defaultModel: provider.defaultModel || model,
+      });
+      setPendingScrollId(getModelElementId(provider.id, model));
+      toast.info('模型已存在，已定位到当前条目');
+      return;
+    }
+    const nextModels = sortModels([...provider.models, model]);
+    updateProvider(provider.id, {
+      models: nextModels,
+      defaultModel: resolveDefaultModel(nextModels, provider.defaultModel),
+    });
+    setManualModel('');
+    setPendingScrollId(getModelElementId(provider.id, model));
+    toast.success('模型已添加');
+  };
+
+  const testConnection = async (provider: AiProviderConfig) => {
+    const chatUrl = buildPreviewUrl(provider.baseUrl);
+    if (!chatUrl || !provider.apiKey) {
+      toast.error('请先填写 Base URL 与 API Key');
+      return;
+    }
+    const model = provider.defaultModel || provider.models[0];
+    if (!model) {
+      toast.error('请先手动添加模型或设置默认模型后再测试连接');
+      return;
+    }
+
+    setStatus(provider.id, 'testing');
+    try {
+      const response = await requestAiProxy({
+        targetUrl: chatUrl,
+        apiKey: provider.apiKey,
+        method: 'POST',
+        payload: buildConnectionTestPayload(model),
+      });
+      if (!response.ok) {
+        const message = await extractErrorMessage(response);
+        throw new Error(message || `status ${response.status}`);
+      }
+      toast.success(`连接成功，当前测试模型：${model}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      toast.error(message || '连接失败，请检查地址、密钥或模型配置');
+    } finally {
+      setStatus(provider.id, 'idle');
+    }
+  };
+
+  const syncModels = async (provider: AiProviderConfig) => {
     const modelsUrl = buildModelsUrl(provider.baseUrl);
     if (!modelsUrl || !provider.apiKey) {
       toast.error('请先填写 Base URL 与 API Key');
       return;
     }
 
-    setStatus(provider.id, applyModels ? 'syncing' : 'testing');
+    setStatus(provider.id, 'syncing');
     try {
-      const response = await fetch(modelsUrl, {
-        headers: {
-          Authorization: `Bearer ${provider.apiKey}`,
-        },
+      const response = await requestAiProxy({
+        targetUrl: modelsUrl,
+        apiKey: provider.apiKey,
+        method: 'GET',
       });
       if (!response.ok) {
-        throw new Error(`status ${response.status}`);
+        const message = await extractErrorMessage(response);
+        if (response.status === 404) {
+          updateProvider(provider.id, { modelDiscoverySupported: false });
+          toast.error('该服务商不支持自动拉取模型，请手动维护模型列表');
+          return;
+        }
+        throw new Error(message || `status ${response.status}`);
       }
       const payload = await response.json();
-      const models = extractModels(payload);
+      const models = sortModels([...provider.models, ...extractModels(payload)]);
 
-      if (applyModels) {
-        if (models.length === 0) {
-          toast.error('未获取到模型列表，请手动填写');
-        } else {
-          updateProvider(provider.id, {
-            models,
-            defaultModel: resolveDefaultModel(models, provider.defaultModel),
-          });
-          toast.success('模型列表已更新');
-        }
+      updateProvider(provider.id, {
+        models,
+        defaultModel: resolveDefaultModel(models, provider.defaultModel),
+        modelDiscoverySupported: true,
+      });
+
+      if (models.length === 0) {
+        toast.error('未获取到模型列表，请手动填写');
       } else {
-        toast.success('连接成功');
+        toast.success('模型列表已更新');
       }
     } catch (error) {
-      toast.error('连接失败，请检查地址、密钥或 CORS');
+      const message = error instanceof Error ? error.message : '';
+      toast.error(message || '拉取模型失败，请检查地址、密钥或服务商兼容性');
     } finally {
       setStatus(provider.id, 'idle');
     }
@@ -524,7 +653,12 @@ export function AiProviderSettings() {
                         id={`baseUrl-${selectedProvider.id}`}
                         placeholder="https://api.openai.com"
                         value={selectedProvider.baseUrl}
-                        onChange={(event) => updateProvider(selectedProvider.id, { baseUrl: event.target.value })}
+                        onChange={(event) =>
+                          updateProvider(selectedProvider.id, {
+                            baseUrl: event.target.value,
+                            modelDiscoverySupported: null,
+                          })
+                        }
                         autoComplete={AUTOCOMPLETE_OFF}
                         onFocus={shouldDisableAutofill}
                       />
@@ -556,7 +690,7 @@ export function AiProviderSettings() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
-                      onClick={() => fetchModels(selectedProvider, false)}
+                      onClick={() => testConnection(selectedProvider)}
                       disabled={activeStatus === 'testing' || activeStatus === 'syncing'}
                       className="gap-1 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200"
                     >
@@ -565,7 +699,7 @@ export function AiProviderSettings() {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() => fetchModels(selectedProvider, true)}
+                      onClick={() => syncModels(selectedProvider)}
                       disabled={activeStatus === 'testing' || activeStatus === 'syncing'}
                       className="gap-1 rounded-full border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:border-sky-900/70 dark:bg-sky-950/40 dark:text-sky-200"
                     >
@@ -573,6 +707,12 @@ export function AiProviderSettings() {
                       {activeStatus === 'syncing' ? '拉取中...' : '拉取模型'}
                     </Button>
                   </div>
+
+                  {selectedProvider.modelDiscoverySupported === false ? (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+                      该服务商不支持自动拉取模型，请手动维护模型列表。
+                    </div>
+                  ) : null}
 
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-3">
@@ -609,6 +749,30 @@ export function AiProviderSettings() {
                           {selectedProvider.defaultModel || '未设置默认模型'}
                         </span>
                       </button>
+                      <div className="flex min-w-[260px] flex-1 items-center gap-2">
+                        <Input
+                          value={manualModel}
+                          onChange={(event) => setManualModel(event.target.value)}
+                          placeholder="手动添加模型，如 LongCat-Flash-Chat"
+                          autoComplete={AUTOCOMPLETE_OFF}
+                          onFocus={shouldDisableAutofill}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                              addManualModel(selectedProvider);
+                            }
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => addManualModel(selectedProvider)}
+                          className="gap-1 rounded-full border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-900/70 dark:bg-violet-950/40 dark:text-violet-200"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          添加模型
+                        </Button>
+                      </div>
                     </div>
                     <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
                       {availableGroups.map((group) => (
@@ -631,7 +795,11 @@ export function AiProviderSettings() {
                     </div>
                     <div className="rounded-xl border bg-muted/40 p-3">
                       {selectedProvider.models.length === 0 ? (
-                        <div className="text-sm text-muted-foreground">暂无模型，请先拉取模型列表。</div>
+                        <div className="text-sm text-muted-foreground">
+                          {selectedProvider.modelDiscoverySupported === false
+                            ? '该服务商不支持自动拉取模型，请手动维护模型列表。'
+                            : '暂无模型，请先拉取模型列表或手动添加。'}
+                        </div>
                       ) : filteredModels.length === 0 ? (
                         <div className="text-sm text-muted-foreground">未找到匹配模型。</div>
                       ) : (

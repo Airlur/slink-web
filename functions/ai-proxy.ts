@@ -1,28 +1,35 @@
 type AiProxyRequest = {
   targetUrl?: string;
   apiKey?: string;
+  method?: 'GET' | 'POST';
   payload?: unknown;
 };
 
 export async function onRequestPost({ request }: { request: Request }) {
   try {
     const body = (await request.json()) as AiProxyRequest;
-    const { targetUrl, apiKey, payload } = body ?? {};
+    const { targetUrl, apiKey, payload, method = 'POST' } = body ?? {};
 
-    if (!targetUrl || !apiKey || !payload) {
-      return new Response(JSON.stringify({ error: 'Missing targetUrl, apiKey, or payload' }), {
+    if (!targetUrl || !apiKey) {
+      return new Response(JSON.stringify({ error: 'Missing targetUrl or apiKey' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (method === 'POST' && !payload) {
+      return new Response(JSON.stringify({ error: 'Missing payload for POST request' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       });
     }
 
     const upstream = await fetch(targetUrl, {
-      method: 'POST',
+      method,
       headers: {
-        'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
+        ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
       },
-      body: JSON.stringify(payload),
+      body: method === 'POST' ? JSON.stringify(payload) : undefined,
     });
 
     const text = await upstream.text();

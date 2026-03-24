@@ -24,21 +24,27 @@ const aiProxyPlugin = (): Plugin => ({
       req.on('end', async () => {
         try {
           const parsed = body ? JSON.parse(body) : {};
-          const { targetUrl, apiKey, payload } = parsed ?? {};
-          if (!targetUrl || !apiKey || !payload) {
+          const { targetUrl, apiKey, payload, method = 'POST' } = parsed ?? {};
+          if (!targetUrl || !apiKey) {
             res.statusCode = 400;
             res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ error: 'Missing targetUrl, apiKey, or payload' }));
+            res.end(JSON.stringify({ error: 'Missing targetUrl or apiKey' }));
+            return;
+          }
+          if (method === 'POST' && !payload) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Missing payload for POST request' }));
             return;
           }
 
           const upstream = await fetch(targetUrl, {
-            method: 'POST',
+            method,
             headers: {
-              'Content-Type': 'application/json',
               Authorization: `Bearer ${apiKey}`,
+              ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
             },
-            body: JSON.stringify(payload),
+            body: method === 'POST' ? JSON.stringify(payload) : undefined,
           });
 
           const text = await upstream.text();
